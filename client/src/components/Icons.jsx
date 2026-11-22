@@ -151,3 +151,19 @@ export function MenuIcon(props) {
     </Svg>
   );
 }
+
+export function ThumbUpIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M7 11v9H4v-9h3Zm0 0 4-7c1.5 0 2.5 1 2.5 2.5V10h5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.3 20H7" />
+    </Svg>
+  );
+}
+
+export function PencilIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3ZM13.5 8.5l3 3" />
+    </Svg>
+  );
+}

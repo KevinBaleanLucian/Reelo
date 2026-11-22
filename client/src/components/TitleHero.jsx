@@ -4,9 +4,10 @@ import { PlayIcon,StarIcon } from "./Icons.jsx";
 import { backdropUrl } from "../utils/images.js";
 import { formatGenreNames,formatRating,formatRuntime,formatSeasons,formatYear } from "../utils/format.js";
 import WatchlistButton from "./WatchlistButton.jsx";
+import { formatAverage,ratingsLabel } from "../utils/reviews.js";
 import './TitleHero.css';
 
-function TitleHero({title,tagline,certification,onWatchTrailer}) {
+function TitleHero({title,tagline,certification,onWatchTrailer,reeloStats,myRating,onRate}) {
     const isMovie=title.mediaType==='movie';
     const image=backdropUrl(title.backdropPath);
     const rating=formatRating(title.tmdbRating);
@@ -56,12 +57,57 @@ function TitleHero({title,tagline,certification,onWatchTrailer}) {
 
                         {rating && (
                             <div className="title-hero__rating">
-                                <p className="title-hero__label">TMDB rating</p>
-                                <p className="title-hero__score">
-                                    <StarIcon size={18} />
-                                    {rating}
-                                    <span className="title-hero__score-max">/ 10</span>
-                                </p>
+                                {reeloStats !==null && (
+                                    <div className="title-hero__rating">
+                                        <p className="title-hero__label">Reelo ratings</p>
+                                        {reeloStats === undefined ? (
+                                            <span className="skeleton skeleton--line title-hero__rating-skeleton" aria-hidden="true" />
+                                        ) : reeloStats.count > 0 ? (
+                                            <p className="title-hero__score">
+                                                <StarIcon size={18} />
+                                                {formatAverage(reeloStats.average)}
+                                                <span className="title-hero__score-max">
+                                                    / 10 · {ratingsLabel(reeloStats.count)}
+                                                </span>
+                                            </p>
+                                        ) : (
+                                            <p className="title-hero__empty">No ratings yet</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {rating && (
+                                    <div className="title-hero__rating title-hero__rating--quiet">
+                                        <p className="title-hero__label">TMDB</p>
+                                        <p className="title-hero__score">
+                                            {rating}
+                                            <span className="title-hero__score-max">/ 10</span>
+                                        </p>
+                                    </div>
+                                )}
+
+                                <div className="title-hero__rating">
+                                    <p className="title-hero__label">Your rating</p>
+                                    {myRating === undefined ? (
+                                        <span className="skeleton skeleton--line title-hero__rating-skeleton" aria-hidden="true" />
+                                    ) : (
+                                        <button type="button" className="title-hero__rate" onClick={onRate}>
+                                            {myRating ? (
+                                                <>
+                                                    <span className="title-hero__my-score">{myRating}</span>
+                                                    <span className="title-hero__rate-action">Edit</span>
+                                                    <span className="visually-hidden"> your rating</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <StarIcon size={16} />
+                                                    {isMovie ? 'Rate this film' : 'Rate this series'}
+                                                </>
+                                            )}
+                                        </button>
+                                    )}
+                                </div>
+
                             </div>
 
                         )}

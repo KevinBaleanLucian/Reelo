@@ -39,6 +39,7 @@ export function useWatchlistActions() {
     remove: store.remove,
     seed: store.seed,
     addAfterLogin:store.addAfterLogin,
+    markFromServer: store.markFromServer,
   };
 }
 

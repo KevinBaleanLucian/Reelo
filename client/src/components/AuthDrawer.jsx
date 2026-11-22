@@ -7,6 +7,7 @@ import SignUpPage from '../pages/SignUpPage.jsx';
 import { useAuth } from '../hooks/useAuth.js';
 import { useWatchlistActions } from '../hooks/useWatchlist.js';
 import { lockScroll } from '../utils/scrollLock.js';
+import { readPendingAction } from '../utils/pendingActions.js';
 import './AuthDrawer.css';
 
 const CLOSE_MS = 200;
@@ -145,10 +146,12 @@ function AuthDrawer() {
   if (status === 'authenticated') {
     const target=location.state?.from ?? location.state?.background;
     const pending=readPendingWatchlist(location.state?.pendingWatchlist);
+    const pendingAction=readPendingAction(location.state?.pendingAction);
     return (
       <>
         {pending && <PendingWatchlistAdd item={pending} />}
-        <Navigate to={toPath(target)} replace />
+        <Navigate to={toPath(target)} replace state={pendingAction ? {pendingAction} : null} />
+        
       </>
     );
   }

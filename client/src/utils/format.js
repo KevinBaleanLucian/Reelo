@@ -49,3 +49,27 @@ export function formatRegionName(code) {
 export function genreLabel(name) {
     return GENRE_LABELS[name] || name;
 }
+
+const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+const fullDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const fullDateTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' });
+
+export function formatRelativeDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(seconds);
+
+  if (abs < 60) return 'just now';
+  if (abs < 3600) return relativeTime.format(Math.round(seconds / 60), 'minute');
+  if (abs < 86400) return relativeTime.format(Math.round(seconds / 3600), 'hour');
+  if (abs < 86400 * 30) return relativeTime.format(Math.round(seconds / 86400), 'day');
+
+  return fullDate.format(date);
+}
+
+export function formatFullDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : fullDateTime.format(date);
+}

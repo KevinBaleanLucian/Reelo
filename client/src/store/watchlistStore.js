@@ -273,6 +273,22 @@ export function createWatchlistStore() {
       change(item, null);
     },
 
+    markFromServer(item,status){
+      if(!enabled) return;
+
+      const key=watchlistKey(item);
+      const known=statuses.has(key);
+      const previous=statuses.get(key) ?? null;
+
+      versions.set(key,(versions.get(key) ?? 0) + 1);
+      statuses.set(key,status);
+      if(known) {
+        adjustSummary(previous,status);
+      }
+      emit();
+      refreshSummarySoon();
+    },
+
     enable() {
       if (enabled) return;
       enabled = true;
