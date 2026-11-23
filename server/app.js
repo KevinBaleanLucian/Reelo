@@ -6,6 +6,7 @@ import authRoutes from './routes/authRoutes.js';
 import genreRoutes from './routes/genreRoutes.js';
 import titleRoutes from './routes/titleRoutes.js';
 import watchlistRoutes from './routes/watchlistRoutes.js'
+import recommendationRoutes from './routes/recommendationRoutes.js';
 import { reviewRouter, titleReviewRouter } from './routes/reviewRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -23,6 +24,7 @@ app.use('/api/titles/:type/:id/reviews', titleReviewRouter);
 app.use('/api/reviews', reviewRouter);
 app.use('/api/titles',titleRoutes);
 app.use('/api/watchlist',watchlistRoutes);
+app.use('/api/recommendations',recommendationRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

@@ -9,6 +9,7 @@ import { useGenreMap } from '../hooks/useGenreMap.js';
 import { useTitleList } from '../hooks/useTitleList.js';
 import { useAuthLinkState } from '../hooks/useAuthLinkState.js';
 import { useAuth } from '../hooks/useAuth.js';
+import RecommendationRows from '../components/RecommendationRows.jsx';
 import './HomePage.css';
 
 const typeOptions = [
@@ -43,6 +44,7 @@ function HomePage() {
       {popular.status === 'ready' && featured && <Hero item={featured} genreMap={genreMap} />}
 
       <div className="container home__sections">
+        {authStatus === 'authenticated' && <RecommendationRows genreMap={genreMap} />}
         <TitleRow
           eyebrow="Trending this week"
           title="Worth the hype."
