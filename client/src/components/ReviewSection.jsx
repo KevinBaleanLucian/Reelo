@@ -6,7 +6,7 @@ import ReviewCard from './ReviewCard.jsx';
 import { useToast } from '../hooks/useToast.js';
 import { ratingsLabel } from '../utils/reviews.js';
 import './MovieCard.css';
-import './ReviewSection.css';
+import './ReviewsSection.css';
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Most recent' },

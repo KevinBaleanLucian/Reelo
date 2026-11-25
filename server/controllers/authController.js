@@ -3,6 +3,7 @@ import pool from '../db/pool.js';
 import { signToken } from '../utils/jwt.js';
 import {getTitle} from '../services/titleService.js';
 import { TmdbError } from '../utils/tmdb.js';
+import { getAccount } from '../services/userService.js';
 
 const SALT_ROUNDS=12;
 
@@ -156,47 +157,11 @@ export async function login(req,res){
 }
 
 export async function getMe(req, res) {
-  const result = await pool.query(
-    `SELECT u.id, u.username, u.first_name, u.last_name, u.email, u.date_of_birth,
-            u.country, u.city, u.bio, u.avatar_url, u.favorite_title_id, u.created_at,
-            t.tmdb_id AS fav_tmdb_id, t.media_type AS fav_media_type,
-            t.title AS fav_title, t.poster_path AS fav_poster_path
-     FROM users u
-     LEFT JOIN titles t ON t.id = u.favorite_title_id
-     WHERE u.id = $1`,
-    [req.user.id]
-  );
+  const user = await getAccount(req.user.id);
 
-  const row = result.rows[0];
-
-  if (!row) {
+  if (!user) {
     return res.status(401).json({ message: 'Invalid token' });
   }
 
-  return res.json({
-    user: {
-      id: row.id,
-      username: row.username,
-      firstName: row.first_name,
-      lastName: row.last_name,
-      email: row.email,
-      dateOfBirth: row.date_of_birth,
-      country: row.country,
-      city: row.city,
-      bio: row.bio,
-      avatarUrl: row.avatar_url,
-      favoriteTitleId: row.favorite_title_id,
-      favoriteTitle: row.favorite_title_id
-        ? {
-            id: row.favorite_title_id,
-            tmdbId: row.fav_tmdb_id,
-            mediaType: row.fav_media_type,
-            title: row.fav_title,
-            posterPath: row.fav_poster_path,
-          }
-        : null,
-      createdAt: row.created_at,
-      genres: await getUserGenres(row.id),
-    },
-  });
+  return res.json({ user });
 }

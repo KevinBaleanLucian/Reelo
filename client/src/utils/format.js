@@ -73,3 +73,9 @@ export function formatFullDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : fullDateTime.format(date);
 }
+
+const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
+export function formatMonthYear(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : monthYear.format(date);
+}
