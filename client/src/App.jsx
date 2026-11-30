@@ -10,6 +10,7 @@ import SearchPage from './pages/SearchPage.jsx';
 import TitleDetailsPage from './pages/TitleDetailsPage.jsx';
 import WatchlistPage from './pages/WatchlistPage.jsx';
 import RequireAuth from './components/RequireAuth.jsx';
+import FriendsPage from './pages/FriendsPage.jsx';
 
 const AUTH_PATHS = ['/login', '/signup'];
 const HOME = { pathname: '/', search: '', hash: '' };
@@ -34,6 +35,7 @@ function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/title/:type/:id" element={<TitleDetailsPage />} />
           <Route path="/profile/:username" element={<ProfilePage />} />
+          <Route path="/profile/:username/friends" element={<FriendsPage />} />
 
           <Route element={<RequireAuth />}>
             <Route path="/watchlist" element={<WatchlistPage />} />

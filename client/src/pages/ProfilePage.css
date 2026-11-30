@@ -59,7 +59,7 @@
   line-height: 1.6;
 }
 
-.profile-header__edit {
+.profile-header__actions {
   flex-shrink: 0;
 }
 
@@ -213,7 +213,8 @@
     font-size: var(--text-xl);
   }
 
-  .profile-header__edit {
+  .profile-header__actions,
+  .profile-header__actions > .btn {
     width: 100%;
   }
 
@@ -363,5 +364,74 @@
 
   .profile-reviews__title {
     font-size: var(--text-xl);
+  }
+}
+
+.profile-page {
+  position: relative;
+  isolation: isolate;
+}
+
+.profile-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  height: 32rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.profile-backdrop__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.profile-backdrop__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, var(--color-bg) 0%, rgba(12, 13, 13, 0.75) 45%, rgba(12, 13, 13, 0.55) 100%),
+    linear-gradient(90deg, rgba(12, 13, 13, 0.6) 0%, transparent 60%);
+}
+
+.profile-page .profile-header__avatar {
+  border: 3px solid var(--color-bg);
+}
+
+.profile-friends {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .profile-backdrop {
+    height: 24rem;
+  }
+}
+
+.profile-header__friends {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.2em;
+}
+
+.profile-header__friends:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 4px var(--color-accent);
+  border-radius: 2px;
+}
+
+@media (hover: hover) {
+  .profile-header__friends:hover {
+    text-decoration-color: currentColor;
   }
 }

@@ -9,17 +9,20 @@ import { useAuthLinkState } from '../hooks/useAuthLinkState.js';
 import { NAV_LINKS } from '../utils/navLinks.js';
 import { lockScroll } from '../utils/scrollLock.js';
 import { initials } from '../utils/user.js';
+import { useFriendRequests } from '../hooks/useFriendRequests.js';
 import './MovieCard.css';
 import './MobileMenu.css';
+import './UserMenu.css';
 
 const CLOSE_MS = 200;
 
-function MobileMenu({ watchlistLink, watchlistCount, onClose }) {
+function MobileMenu({ watchlistLink, watchlistCount, onOpenRequests,onClose }) {
   const { status, user, logout } = useAuth();
   const authState = useAuthLinkState();
   const dialogRef = useRef(null);
   const timerRef = useRef(null);
   const [closing, setClosing] = useState(false);
+  const {incomingCount}=useFriendRequests();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -130,6 +133,12 @@ function MobileMenu({ watchlistLink, watchlistCount, onClose }) {
                 <Link to="/chat" className="mobile-menu__item" onClick={requestClose}>
                   Messages
                 </Link>
+
+                <button type="button" className="mobile-menu__item" onClick={onOpenRequests}>
+                  Friend requests
+                  {incomingCount > 0 && <span className="user-menu__count">{incomingCount}</span>}
+                </button>
+
                 <button type="button" className="mobile-menu__item" onClick={handleLogout}>
                   Log out
                 </button>

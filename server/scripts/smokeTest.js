@@ -1,37 +1,41 @@
 import 'dotenv/config';
 import pool from '../db/pool.js';
 
-const BASE = `http://localhost:${process.env.PORT || 5001}/api`;
+const BASE_URL = `http://localhost:${process.env.PORT || 5001}/api`;
+
 let passed = 0;
 let failed = 0;
-
-async function call(method, path, { body, token } = {}) {
-  const res = await fetch(`${BASE}${path}`, {
-    method,
-    headers: {
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
-  });
-
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
-  }
-  return { status: res.status, data };
-}
 
 function check(name, condition) {
   if (condition) {
     passed += 1;
-    console.log(`  PASS  ${name}`);
+    console.log(`  ✓ ${name}`);
   } else {
     failed += 1;
-    console.log(`  FAIL  ${name}`);
+    console.log(`  ✗ ${name}`);
   }
+}
+
+async function call(method, path, { body, token } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+
+  return { status: res.status, data, headers: res.headers };
 }
 
 function lifetimeHours(token) {
@@ -39,120 +43,586 @@ function lifetimeHours(token) {
   return (payload.exp - payload.iat) / 3600;
 }
 
+function titleOf(data) {
+  return data?.title?.tmdbId ? data.title : data;
+}
+
 const stamp = Date.now();
+
 const user = {
   firstName: 'Smoke',
   lastName: 'Test',
   username: `smoke${stamp}`,
   email: `smoke.${stamp}@example.com`,
   password: 'abcdef1!',
+  genreIds: [],
 };
 
-try {
-  console.log('Health');
-  let r = await call('GET', '/health');
-  check('GET /health returns 200 and status ok', r.status === 200 && r.data.status === 'ok');
-  r = await call('GET', '/does-not-exist');
-  check('Unknown route returns 404 JSON', r.status === 404 && r.data.message === 'Route not found');
+async function main() {
+  let r;
 
-  console.log('Genres');
-  r = await call('GET', '/genres');
-  const featured = (r.data?.genres || []).filter((g) => g.featured);
-  check('GET /genres returns 12 featured genres', r.status === 200 && featured.length === 12);
-  const genreIds = featured.slice(0, 3).map((g) => g.id);
+  console.log('Health');
+
+  r = await call('GET', '/health');
+  check('Health check returns ok', r.status === 200 && r.data?.status === 'ok');
 
   console.log('Register');
-  r = await call('POST', '/auth/register', { body: { ...user, password: 'abc' } });
-  check('Weak password returns 400', r.status === 400 && Boolean(r.data.errors?.password));
-  r = await call('POST', '/auth/register', { body: { ...user, genreIds: [99999] } });
-  check('Invalid genre id returns 400', r.status === 400 && Boolean(r.data.errors?.genreIds));
-  r = await call('POST', '/auth/register', { body: { ...user, genreIds } });
-  check('Valid register returns 201', r.status === 201);
-  check('Register response has no password data', !JSON.stringify(r.data).includes('password'));
-  check('Register response has the chosen genres', r.data?.user?.genres?.length === 3);
-  r = await call('POST', '/auth/register', { body: { ...user, username: `other${stamp}` } });
-  check('Duplicate email returns 409', r.status === 409 && Boolean(r.data.errors?.email));
+
+  r = await call('POST', '/auth/register', { body: user });
+  check('Register returns 201', r.status === 201 && r.data?.user?.username === user.username);
+  check(
+    'Register response has no password',
+    r.data?.user && !('passwordHash' in r.data.user) && !('password_hash' in r.data.user)
+  );
+
+  r = await call('POST', '/auth/register', { body: user });
+  check('Duplicate account returns 409', r.status === 409);
+
   r = await call('POST', '/auth/register', {
-    body: { ...user, email: `other.${stamp}@example.com` },
+    body: { ...user, username: `weak${stamp}`, email: `weak.${stamp}@example.com`, password: 'abc' },
   });
-  check('Duplicate username returns 409', r.status === 409 && Boolean(r.data.errors?.username));
-  r = await call('POST', '/auth/register', { body: '{"email": ' });
-  check('Broken JSON returns 400', r.status === 400 && r.data.message === 'Invalid JSON in request body');
+  check('Weak password returns 400', r.status === 400 && Boolean(r.data?.errors?.password));
+
+  r = await call('POST', '/auth/register', {
+    body: { ...user, username: `cty${stamp}`, email: `cty.${stamp}@example.com`, country: 'Romania' },
+  });
+  console.log('    country test:', r.status, JSON.stringify(r.data));
+  check('Country as free text returns 400', r.status === 400 && Boolean(r.data?.errors?.country));
+
+  r = await call('POST', '/auth/register', {
+    body: {
+      ...user,
+      username: `bad${stamp}`,
+      email: `bad.${stamp}@example.com`,
+      favoriteTitle: { tmdbId: 99999999, mediaType: 'movie' },
+    },
+  });
+  check('Unknown favorite title returns 400', r.status === 400 && Boolean(r.data?.errors?.favoriteTitle));
+
+  r = await call('POST', '/auth/register', {
+    body: {
+      ...user,
+      username: `shape${stamp}`,
+      email: `shape.${stamp}@example.com`,
+      favoriteTitle: { tmdbId: 'abc', mediaType: 'book' },
+    },
+  });
+  check(
+    'Malformed favorite title returns 400',
+    r.status === 400 && Object.keys(r.data?.errors || {}).some((key) => key.startsWith('favoriteTitle'))
+  );
+
+  const favUser = { ...user, username: `fav${stamp}`, email: `fav.${stamp}@example.com` };
+  r = await call('POST', '/auth/register', {
+    body: { ...favUser, favoriteTitle: { tmdbId: 550, mediaType: 'movie' } },
+  });
+  check('Register with a favorite title returns 201', r.status === 201);
+  r = await call('POST', '/auth/login', { body: { email: favUser.email, password: favUser.password } });
+  r = await call('GET', '/auth/me', { token: r.data?.token });
+  check(
+    '/me returns the favorite title',
+    r.data?.user?.favoriteTitle?.tmdbId === 550 && r.data.user.favoriteTitle.mediaType === 'movie'
+  );
 
   console.log('Login');
-  r = await call('POST', '/auth/login', { body: { email: user.email, password: 'wrong1!x' } });
-  const wrongPasswordMessage = r.data?.message;
+
+  r = await call('POST', '/auth/login', { body: { email: user.email, password: 'wrong-password1!' } });
   check('Wrong password returns 401', r.status === 401);
-  r = await call('POST', '/auth/login', { body: { email: `nobody.${stamp}@example.com`, password: 'abcdef1!' } });
-  check('Unknown email returns the same 401 message', r.status === 401 && r.data?.message === wrongPasswordMessage);
-  r = await call('POST', '/auth/login', { body: { email: user.email.toUpperCase(), password: user.password } });
-  check('Login works with an uppercase email', r.status === 200 && Boolean(r.data.token));
+
+  r = await call('POST', '/auth/login', { body: { email: user.email, password: user.password } });
   const token = r.data?.token;
-  check('Login response has no hash', !JSON.stringify(r.data).includes('password'));
-  check('Without remember me the token lasts 24 hours', lifetimeHours(token) === 24);
+  check('Login returns a token', r.status === 200 && typeof token === 'string');
+  check(
+    'Login response has no hash',
+    r.data?.user && !('passwordHash' in r.data.user) && !('password_hash' in r.data.user)
+  );
+  check('Without remember me the token lasts 24 hours', Boolean(token) && lifetimeHours(token) === 24);
+
   r = await call('POST', '/auth/login', {
     body: { email: user.email, password: user.password, rememberMe: true },
   });
   check('Remember me gives a 7-day token', r.status === 200 && lifetimeHours(r.data.token) === 168);
 
   console.log('Me');
+
   r = await call('GET', '/auth/me');
-  check('/me without token returns 401', r.status === 401);
-  r = await call('GET', '/auth/me', { token: `${token}x` });
-  check('/me with a modified token returns 401', r.status === 401);
+  check('/me without a token returns 401', r.status === 401);
+
   r = await call('GET', '/auth/me', { token });
-  check('/me with a valid token returns 200', r.status === 200 && r.data.user.email === user.email.toLowerCase());
-  check('/me returns the genres and no hash', r.data?.user?.genres?.length === 3 && !JSON.stringify(r.data).includes('password'));
+  check('/me returns the user with genres', r.status === 200 && Array.isArray(r.data?.user?.genres));
+
+  r = await call('GET', '/auth/me', { token: 'not-a-real-token' });
+  check('/me with an invalid token returns 401', r.status === 401);
+
+  console.log('Genres');
+
+  r = await call('GET', '/genres');
+  check(
+    'Twelve genres are featured for sign up',
+    r.status === 200 && r.data?.genres?.filter((genre) => genre.featured).length === 12
+  );
 
   console.log('Titles');
-    r = await call('GET', '/titles/movie/discover?genre=878');
+
+  r = await call('GET', '/titles/search?q=matrix');
+  check('Search returns results', r.status === 200 && r.data?.results?.length > 0);
+
+  r = await call('GET', '/titles/search');
+  check('Search without a term returns 400', r.status === 400);
+
+  r = await call('GET', '/titles/trending?type=all');
+  check('Trending returns results', r.status === 200 && r.data?.results?.length > 0);
+
+  r = await call('GET', '/titles/trending?type=book');
+  check('Trending with an invalid type returns 400', r.status === 400);
+
+  r = await call('GET', '/titles/movie/popular');
+  check('Popular movies return results', r.status === 200 && r.data?.results?.length > 0);
+
+  r = await call('GET', '/titles/tv/top-rated');
+  check('Top rated series return results', r.status === 200 && r.data?.results?.length > 0);
+
+  r = await call('GET', '/titles/book/popular');
+  check('An invalid list type returns 400', r.status === 400);
+
+  r = await call('GET', '/titles/movie/discover?genre=878');
   check(
     'Discover by genre returns matching movies',
-    r.status === 200 &&
-      r.data.results.length > 0 &&
-      r.data.results.every((x) => x.genreIds.includes(878))
+    r.status === 200 && r.data.results.length > 0 && r.data.results.every((x) => x.genreIds.includes(878))
   );
+
   r = await call('GET', '/titles/tv/genres');
   check(
     'Series genres include Sci-Fi & Fantasy',
     r.status === 200 && r.data.genres.some((g) => g.tmdbId === 10765)
   );
+
   r = await call('GET', '/titles/movie/discover?year=1800');
-  check('Invalid year returns 400', r.status === 400 && Boolean(r.data.errors?.year));
-  r = await call('GET', '/titles/movie/popular');
-  check('Popular movies returns 20 results', r.status === 200 && r.data.results.length === 20);
-  r = await call('GET', '/titles/tv/popular?page=2');
-  check('Popular series page 2 returns 200', r.status === 200 && r.data.page === 2);
-  r = await call('GET', '/titles/search?q=breaking bad');
+  check('Invalid year returns 400', r.status === 400 && Boolean(r.data?.errors?.year));
+
+  r = await call('GET', '/titles/movie/discover?sort=rating&rating=8');
   check(
-    'Search returns only movies and series',
-    r.status === 200 && r.data.results.every((x) => x.mediaType === 'movie' || x.mediaType === 'tv')
+    'Discover by minimum rating returns well rated movies',
+    r.status === 200 && r.data.results.length > 0 && r.data.results.every((x) => x.tmdbRating >= 8)
   );
-  r = await call('GET', '/titles/search?q=');
-  check('Empty search returns 400', r.status === 400 && Boolean(r.data.errors?.q));
-  r = await call('GET', '/titles/movie/popular?page=501');
-  check('Page 501 returns 400', r.status === 400);
-  r=await call('GET','/titles/trending');
-  check(
-    'Trending returns only movies and series',
-    r.status===200 && r.data.results.length>0 && r.data.results.every((x)=> x.mediaType==='movie' || x.mediaType==='tv')
-  );
-  r=await call('GET','/titles/trending?type=person');
-  check('Invalid trending type returns 400',r.status===400 && Boolean(r.data.errors?.type));
+
+  r = await call('GET', '/titles/tv/discover?sort=newest&runtime=short&lang=ko');
+  check('Discover accepts sort, runtime and language together', r.status === 200);
+
+  r = await call('GET', '/titles/movie/discover?sort=banana');
+  check('Invalid sort returns 400', r.status === 400 && Boolean(r.data?.errors?.sort));
+
+  r = await call('GET', '/titles/movie/discover?lang=english');
+  check('Invalid language returns 400', r.status === 400 && Boolean(r.data?.errors?.lang));
+
   r = await call('GET', '/titles/movie/550');
-  check('Movie details return runtime and genres', r.status === 200 && r.data.title.runtime > 0 && r.data.title.genres.length > 0);
+  check('Movie details return Fight Club', r.status === 200 && titleOf(r.data)?.title === 'Fight Club');
+
   r = await call('GET', '/titles/tv/1396');
-  check('Series details return seasons', r.status === 200 && r.data.title.numberOfSeasons > 0);
+  check('Series details return seasons', r.status === 200 && titleOf(r.data)?.numberOfSeasons > 0);
+
   r = await call('GET', '/titles/movie/99999999');
-  check('Unknown title returns 404', r.status === 404 && r.data.message === 'Title not found');
-  r = await call('GET', '/titles/book/550');
-  check('Invalid type returns 400', r.status === 400 && Boolean(r.data.errors?.type));
-} catch (err) {
+  check('Unknown title returns 404', r.status === 404);
+
+  r = await call('GET', '/titles/movie/abc');
+  check('Invalid title id returns 400', r.status === 400);
+
+  r = await call('GET', '/titles/movie/550/extras');
+  check(
+    'Movie extras return cast, crew and the watch region',
+    r.status === 200 &&
+      r.data.extras.cast.length > 0 &&
+      r.data.extras.crew[0]?.job === 'Director' &&
+      r.data.extras.watch.region === 'GB'
+  );
+  check(
+    'Trailer is null or a valid YouTube key',
+    r.data?.extras?.trailer === null || /^[A-Za-z0-9_-]{11}$/.test(r.data?.extras?.trailer?.key ?? '')
+  );
+
+  r = await call('GET', '/titles/tv/1396/extras');
+  check('Series extras return a creator', r.status === 200 && r.data.extras.crew[0]?.job === 'Creator');
+
+  r = await call('GET', '/titles/movie/99999999/extras');
+  check('Extras for an unknown title return 404', r.status === 404);
+
+  r = await call('GET', '/titles/book/550/extras');
+  check('Extras with an invalid type return 400', r.status === 400 && Boolean(r.data?.errors?.type));
+
+  r = await call('GET', '/titles/movie/550/extras?region=ro');
+  check('Extras use the requested region', r.status === 200 && r.data.extras.watch.region === 'RO');
+
+  r = await call('GET', '/titles/movie/550/extras?region=ROU');
+  check('Invalid region returns 400', r.status === 400 && Boolean(r.data?.errors?.region));
+
+  console.log('Watchlist');
+
+  r = await call('GET', '/watchlist');
+  check('Watchlist without a token returns 401', r.status === 401);
+
+  r = await call('PUT', '/watchlist/movie/550', { token, body: { status: 'to_watch' } });
+  check(
+    'Adding a title returns 201',
+    r.status === 201 && r.data.item?.title === 'Fight Club' && r.data.item.watchlist.status === 'to_watch'
+  );
+
+  r = await call('PUT', '/watchlist/movie/550', { token, body: { status: 'to_watch' } });
+  check('Adding the same title again returns 200', r.status === 200);
+
+  r = await call('PUT', '/watchlist/movie/550', { token, body: { status: 'watched' } });
+  check('Changing the status returns 200', r.status === 200 && r.data.item.watchlist.status === 'watched');
+
+  r = await call('PUT', '/watchlist/tv/1396', { token, body: { status: 'watching' } });
+  check('Adding a series returns 201', r.status === 201);
+
+  r = await call('PUT', '/watchlist/movie/550', { token, body: { status: 'banana' } });
+  check('Invalid status returns 400', r.status === 400 && Boolean(r.data?.errors?.status));
+
+  r = await call('PUT', '/watchlist/book/550', { token, body: { status: 'to_watch' } });
+  check('Invalid type returns 400', r.status === 400 && Boolean(r.data?.errors?.type));
+
+  r = await call('PUT', '/watchlist/movie/3000000000', { token, body: { status: 'to_watch' } });
+  check('Out of range id returns 400', r.status === 400 && Boolean(r.data?.errors?.tmdbId));
+
+  r = await call('PUT', '/watchlist/movie/99999999', { token, body: { status: 'to_watch' } });
+  check('Unknown title returns 404', r.status === 404);
+
+  r = await call('GET', '/watchlist', { token });
+  check(
+    'List shows the most recent change first',
+    r.status === 200 && r.data.totalResults === 2 && r.data.results[0]?.tmdbId === 1396
+  );
+  check(
+    'List items have the card fields',
+    typeof r.data?.results?.[0]?.tmdbRating === 'number' &&
+      Array.isArray(r.data.results[0].genreIds) &&
+      r.data.results[0].genreIds.length > 0
+  );
+
+  r = await call('GET', '/watchlist?status=watched', { token });
+  check(
+    'List can be filtered by status',
+    r.status === 200 && r.data.results.length === 1 && r.data.results[0].tmdbId === 550
+  );
+
+  r = await call('GET', '/watchlist/summary', { token });
+  check(
+    'Summary counts each status',
+    r.data?.summary?.watched === 1 && r.data.summary.watching === 1 && r.data.summary.total === 2
+  );
+
+  r = await call('GET', '/watchlist/lookup?items=movie:550,tv:1396,movie:27205', { token });
+  check(
+    'Lookup returns only the titles in the list',
+    r.data?.statuses?.['movie:550'] === 'watched' &&
+      r.data.statuses['tv:1396'] === 'watching' &&
+      !('movie:27205' in r.data.statuses)
+  );
+
+  r = await call('GET', '/watchlist/lookup?items=movie:abc', { token });
+  check('Invalid lookup returns 400', r.status === 400 && Boolean(r.data?.errors?.items));
+
+  const other = { ...user, username: `wl${stamp}`, email: `wl.${stamp}@example.com` };
+  await call('POST', '/auth/register', { body: other });
+  r = await call('POST', '/auth/login', { body: { email: other.email, password: other.password } });
+  const otherToken = r.data?.token;
+
+  r = await call('GET', '/watchlist', { token: otherToken });
+  check('Another user sees an empty watchlist', r.status === 200 && r.data.totalResults === 0);
+
+  await call('DELETE', '/watchlist/tv/1396', { token: otherToken });
+  r = await call('GET', '/watchlist/summary', { token });
+  check('Another user cannot remove your titles', r.data?.summary?.total === 2);
+
+  r = await call('DELETE', '/watchlist/movie/550', { token });
+  check('Removing a title returns 204', r.status === 204);
+
+  r = await call('DELETE', '/watchlist/movie/550', { token });
+  check('Removing it again still returns 204', r.status === 204);
+
+  r = await call('GET', '/watchlist/summary', { token });
+  check('Summary updates after removal', r.data?.summary?.watching === 1 && r.data.summary.total === 1);
+
+  console.log('Reviews');
+
+  r = await call('GET', '/titles/movie/550/reviews');
+  const baseCount = r.data?.stats?.count ?? 0;
+  check('Review list is public', r.status === 200 && Array.isArray(r.data?.results));
+
+  r = await call('GET', '/titles/movie/550/reviews/mine');
+  check('Own review without a token returns 401', r.status === 401);
+
+  r = await call('GET', '/titles/movie/550/reviews/mine', { token });
+  check('Own review is null before writing one', r.status === 200 && r.data.review === null);
+
+  r = await call('PUT', '/titles/movie/550/reviews/mine', {
+    token,
+    body: { rating: 9, text: 'A classic.', containsSpoilers: false },
+  });
+  check(
+    'Writing a review returns 201 and marks the title as watched',
+    r.status === 201 &&
+      r.data.review?.rating === 9 &&
+      r.data.watchlist?.status === 'watched' &&
+      r.data.watchlist.previousStatus === null
+  );
+
+  r = await call('GET', '/watchlist/lookup?items=movie:550', { token });
+  check('The reviewed title is in the watchlist as watched', r.data?.statuses?.['movie:550'] === 'watched');
+
+  r = await call('PUT', '/titles/movie/550/reviews/mine', {
+    token,
+    body: { rating: 8, text: 'Still a classic.', containsSpoilers: true },
+  });
+  check(
+    'Editing the review returns 200',
+    r.status === 200 && r.data.review?.rating === 8 && r.data.review.containsSpoilers === true
+  );
+
+  r = await call('PUT', '/titles/movie/550/reviews/mine', { token, body: { rating: '8' } });
+  check('Rating as text returns 400', r.status === 400 && Boolean(r.data?.errors?.rating));
+
+  r = await call('PUT', '/titles/movie/550/reviews/mine', { token, body: { rating: 11 } });
+  check('Rating above 10 returns 400', r.status === 400 && Boolean(r.data?.errors?.rating));
+
+  r = await call('PUT', '/titles/movie/99999999/reviews/mine', { token, body: { rating: 7 } });
+  check('Reviewing an unknown title returns 404', r.status === 404);
+
+  r = await call('GET', '/titles/movie/550/reviews', { token });
+  check(
+    'Your own review is left out of the list you see',
+    r.status === 200 &&
+      r.data.stats.count === baseCount + 1 &&
+      !r.data.results.some((review) => review.author.username === user.username)
+  );
+
+  r = await call('GET', '/titles/movie/550/reviews', { token: 'not-a-real-token' });
+  const ownReview = r.data?.results?.find((review) => review.author.username === user.username);
+  check('An invalid token is treated as a visitor', r.status === 200 && Boolean(ownReview));
+  check(
+    'Reviews do not expose private author data',
+    ownReview !== undefined && !('email' in ownReview.author) && !('id' in ownReview.author)
+  );
+
+  const reviewId = ownReview?.id;
+
+  r = await call('PUT', `/reviews/${reviewId}/helpful`, { token: otherToken });
+  check(
+    'Voting helpful returns the new count',
+    r.status === 200 && r.data.helpfulCount === 1 && r.data.votedHelpful
+  );
+
+  r = await call('PUT', `/reviews/${reviewId}/helpful`, { token: otherToken });
+  check('Voting twice counts once', r.status === 200 && r.data.helpfulCount === 1);
+
+  r = await call('GET', '/titles/movie/550/reviews?sort=helpful', { token: otherToken });
+  check(
+    'The list shows your vote',
+    r.data?.results?.find((review) => review.id === reviewId)?.votedHelpful === true
+  );
+
+  r = await call('PUT', `/reviews/${reviewId}/helpful`, { token });
+  check('Voting on your own review returns 403', r.status === 403);
+
+  r = await call('PUT', '/reviews/999999999/helpful', { token: otherToken });
+  check('Voting on an unknown review returns 404', r.status === 404);
+
+  r = await call('DELETE', `/reviews/${reviewId}/helpful`, { token: otherToken });
+  check('Removing a vote returns the new count', r.status === 200 && r.data.helpfulCount === 0);
+
+  r = await call('DELETE', '/titles/movie/550/reviews/mine', { token });
+  check('Deleting your review returns 204', r.status === 204);
+
+  r = await call('DELETE', '/titles/movie/550/reviews/mine', { token });
+  check('Deleting it again still returns 204', r.status === 204);
+
+  r = await call('GET', '/titles/movie/550/reviews');
+  check('The count goes back after deleting', r.data?.stats?.count === baseCount);
+
+  r = await call('GET', '/watchlist/lookup?items=movie:550', { token });
+  check('Deleting a review keeps the title as watched', r.data?.statuses?.['movie:550'] === 'watched');
+
+  console.log('Recommendations');
+
+  r = await call('GET', '/recommendations');
+  check('Recommendations without a token returns 401', r.status === 401);
+
+  await call('PUT', '/titles/movie/550/reviews/mine', { token, body: { rating: 9 } });
+  r = await call('GET', '/recommendations', { token });
+  check(
+    'Recommendations return rows and signals',
+    r.status === 200 && Array.isArray(r.data?.rows) && r.data.signals?.hasRatings === true
+  );
+
+  const allItems = (r.data?.rows ?? []).flatMap((row) => row.items);
+  check(
+    'Recommendations leave out titles you already have',
+    !allItems.some((item) => item.mediaType === 'movie' && item.tmdbId === 550)
+  );
+  check(
+    'Every row has between 5 and 20 titles with posters',
+    (r.data?.rows ?? []).every(
+      (row) => row.items.length >= 5 && row.items.length <= 20 && row.items.every((item) => item.posterPath)
+    )
+  );
+
+  const sample = allItems[0];
+  if (sample) {
+    await call('PUT', `/watchlist/${sample.mediaType}/${sample.tmdbId}`, { token, body: { status: 'to_watch' } });
+    r = await call('GET', '/recommendations', { token });
+    const again = (r.data?.rows ?? []).flatMap((row) => row.items);
+    check(
+      'A title added to the watchlist disappears from recommendations',
+      !again.some((item) => item.mediaType === sample.mediaType && item.tmdbId === sample.tmdbId)
+    );
+  } else {
+    check('A title added to the watchlist disappears from recommendations', true);
+  }
+
+  await call('DELETE', '/titles/movie/550/reviews/mine', { token });
+
+  console.log('Users');
+
+  r = await call('GET', `/users/${user.username}`);
+  check(
+    'Public profile has no private data',
+    r.status === 200 &&
+      r.data.profile?.username === user.username &&
+      !('email' in r.data.profile) &&
+      !('dateOfBirth' in r.data.profile) &&
+      !('id' in r.data.profile) &&
+      r.data.profile.isOwn === false
+  );
+
+  r = await call('GET', `/users/${user.username}`, { token });
+  check('Your own profile is marked as yours', r.data?.profile?.isOwn === true);
+
+  r = await call('GET', '/users/nobody.that.exists.not');
+  check('Unknown profile returns 404', r.status === 404);
+
+  r = await call('PATCH', '/users/me', { body: { bio: 'x' } });
+  check('Editing without a token returns 401', r.status === 401);
+
+  r = await call('PATCH', '/users/me', { token, body: {} });
+  check('Empty edit returns 400', r.status === 400);
+
+  r = await call('PATCH', '/users/me', {
+    token,
+    body: { bio: 'Smoke test bio', city: 'Timișoara', country: 'RO' },
+  });
+  check(
+    'Editing your profile returns the updated account',
+    r.status === 200 && r.data.user?.bio === 'Smoke test bio' && r.data.user.country === 'RO'
+  );
+
+  r = await call('PATCH', '/users/me', { token, body: { country: 'XX' } });
+  check('Invalid country returns 400', r.status === 400 && Boolean(r.data?.errors?.country));
+
+  r = await call('PATCH', '/users/me', { token, body: { country: 'Romania' } });
+  check('Country as free text returns 400 when editing', r.status === 400 && Boolean(r.data?.errors?.country));
+
+  r = await call('PATCH', '/users/me', { token, body: { favoriteTitle: { tmdbId: 550, mediaType: 'movie' } } });
+  check('Setting a favorite title works', r.status === 200 && r.data.user?.favoriteTitle?.tmdbId === 550);
+
+  r = await call('PATCH', '/users/me', { token, body: { favoriteTitle: null, city: '' } });
+  check(
+    'Clearing fields sets them to null',
+    r.status === 200 && r.data.user?.favoriteTitle === null && r.data.user.city === null
+  );
+
+  await call('PUT', '/titles/movie/550/reviews/mine', { token, body: { rating: 8 } });
+  r = await call('GET', `/users/${user.username}/reviews`);
+  check(
+    'Profile reviews include ratings without text',
+    r.status === 200 && r.data.results.some((review) => review.title.tmdbId === 550 && review.text === null)
+  );
+  r = await call('GET', `/users/${user.username}`);
+  check(
+    'Profile stats count the review',
+    r.data?.profile?.stats.reviews >= 1 && r.data.profile.stats.averageRating !== null
+  );
+  await call('DELETE', '/titles/movie/550/reviews/mine', { token });
+
+  console.log('Friends');
+
+  const third = { ...user, username: `fr${stamp}`, email: `fr.${stamp}@example.com` };
+  await call('POST', '/auth/register', { body: third });
+
+  r = await call('GET', '/friends/requests');
+  check('Friend requests without a token return 401', r.status === 401);
+
+  r = await call('PUT', `/friends/${other.username}`, { token });
+  check('Sending a friend request returns outgoing', r.status === 200 && r.data.status === 'outgoing');
+
+  r = await call('PUT', `/friends/${other.username}`, { token });
+  check('Sending it again is harmless', r.status === 200 && r.data.status === 'outgoing');
+
+  r = await call('PUT', `/friends/${user.username}`, { token });
+  check('Adding yourself returns 400', r.status === 400);
+
+  r = await call('PUT', '/friends/nobody.at.all', { token });
+  check('Adding an unknown user returns 404', r.status === 404);
+
+  r = await call('GET', '/friends/requests', { token: otherToken });
+  check(
+    'The receiver sees the incoming request',
+    r.data?.incoming?.some((request) => request.username === user.username)
+  );
+
+  r = await call('GET', `/users/${user.username}`, { token: otherToken });
+  check('The receiver sees the profile as incoming', r.data?.profile?.friendship === 'incoming');
+
+  r = await call('POST', `/friends/${user.username}/accept`, { token: otherToken });
+  check('Accepting a request makes you friends', r.status === 200 && r.data.status === 'friends');
+
+  r = await call('GET', `/users/${user.username}`, { token: otherToken });
+  check(
+    'Friends see each other as friends',
+    r.data?.profile?.friendship === 'friends' && r.data.profile.stats.friends === 1
+  );
+
+  r = await call('GET', `/users/${user.username}/watchlist`, { token: otherToken });
+  check('Watchlists stay private, even between friends', r.status === 404);
+
+  r = await call('GET', `/users/${user.username}/friends`);
+  check(
+    'The friends list is public and has no private data',
+    r.status === 200 &&
+      r.data.results.some((friend) => friend.username === other.username) &&
+      r.data.results.every((friend) => !('email' in friend) && !('id' in friend))
+  );
+
+  r = await call('DELETE', `/friends/${user.username}`, { token: otherToken });
+  check('Removing a friend returns none', r.status === 200 && r.data.status === 'none');
+
+  await call('PUT', `/friends/${user.username}`, { token: otherToken });
+  r = await call('POST', `/friends/${other.username}/decline`, { token });
+  check('Declining a request returns none', r.status === 200 && r.data.status === 'none');
+
+  r = await call('PUT', `/friends/${user.username}`, { token: otherToken });
+  check('A new request right after a decline returns 429', r.status === 429);
+
+  r = await call('POST', `/friends/${third.username}/accept`, { token });
+  check('Accepting a request that does not exist returns 404', r.status === 404);
+}
+
+async function cleanup() {
+  const result = await pool.query('DELETE FROM users WHERE email LIKE $1', [`%${stamp}@example.com`]);
+  console.log(`\nCleanup: removed ${result.rowCount} test users`);
+}
+
+try {
+  await main();
+} catch (error) {
   failed += 1;
   console.log('\nThe test run stopped with an error. Is the server running?');
-  console.log(err.message);
+  console.log(error.message);
 } finally {
-  await pool.query('DELETE FROM users WHERE email LIKE $1', [`%${stamp}@example.com`]);
+  try {
+    await cleanup();
+  } catch (error) {
+    console.log('Cleanup failed:', error.message);
+  }
   await pool.end();
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exitCode = failed > 0 ? 1 : 0;

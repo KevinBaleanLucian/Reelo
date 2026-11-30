@@ -1,16 +1,17 @@
+import { Link } from 'react-router';
 import Button from './Button.jsx';
+import FriendButton from './FriendButton.jsx';
 import { PencilIcon } from './Icons.jsx';
 import { formatMonthYear, formatRegionName } from '../utils/format.js';
 import { initials } from '../utils/user.js';
 
-function ProfileHeader({ profile, onEdit }) {
+function ProfileHeader({ profile, onEdit, onFriendChange, onRefresh }) {
   const name = `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim() || profile.username;
   const place = [profile.city, profile.country ? formatRegionName(profile.country) : null]
     .filter(Boolean)
     .join(', ');
   const joined = formatMonthYear(profile.joinedAt);
-
-  const meta = [`@${profile.username}`, place, joined ? `Joined ${joined}` : null].filter(Boolean);
+  const friends = profile.stats.friends;
 
   return (
     <header className="profile-header">
@@ -23,9 +24,12 @@ function ProfileHeader({ profile, onEdit }) {
         <h1 className="profile-header__name">{name}</h1>
 
         <p className="profile-header__meta">
-          {meta.map((part) => (
-            <span key={part}>{part}</span>
-          ))}
+          <span>@{profile.username}</span>
+          <Link to={`/profile/${encodeURIComponent(profile.username)}/friends`} className="profile-header__friends">
+            {friends} {friends === 1 ? 'friend' : 'friends'}
+          </Link>
+          {place && <span>{place}</span>}
+          {joined && <span>Joined {joined}</span>}
         </p>
 
         {profile.bio ? (
@@ -39,12 +43,16 @@ function ProfileHeader({ profile, onEdit }) {
         )}
       </div>
 
-      {profile.isOwn && (
-        <Button variant="secondary" className="profile-header__edit" onClick={() => onEdit('profile')}>
-          <PencilIcon size={18} />
-          Edit profile
-        </Button>
-      )}
+      <div className="profile-header__actions">
+        {profile.isOwn ? (
+          <Button variant="secondary" onClick={() => onEdit('profile')}>
+            <PencilIcon size={18} />
+            Edit profile
+          </Button>
+        ) : (
+          <FriendButton profile={profile} onChange={onFriendChange} onRefresh={onRefresh} />
+        )}
+      </div>
     </header>
   );
 }

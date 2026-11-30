@@ -2,6 +2,7 @@ import pool from '../db/pool.js';
 import { getTitle } from './titleService.js';
 import { HttpError } from '../utils/httpError.js';
 import { TmdbError } from '../utils/tmdb.js';
+import { countFriends,getRelationStatus } from './friendService.js';
 
 const PAGE_SIZE = 10;
 
@@ -12,6 +13,7 @@ function favoriteFromRow(row) {
         mediaType: row.fav_media_type,
         title: row.fav_title,
         posterPath: row.fav_poster_path,
+        backdropPath: row.fav_backdrop_path,
         releaseDate: row.fav_release_date,
       }
     : null;
@@ -21,7 +23,8 @@ const USER_COLUMNS = `
   u.id, u.username, u.first_name, u.last_name, u.email, u.date_of_birth,
   u.country, u.city, u.bio, u.avatar_url, u.favorite_title_id, u.created_at,
   t.tmdb_id AS fav_tmdb_id, t.media_type AS fav_media_type, t.title AS fav_title,
-  t.poster_path AS fav_poster_path, t.release_date AS fav_release_date
+  t.poster_path AS fav_poster_path, t.release_date AS fav_release_date,
+  t.backdrop_path AS fav_backdrop_path
 `;
 
 async function getUserGenres(userId) {
@@ -77,6 +80,9 @@ export async function getPublicProfile(username, viewerId = null) {
   const row = result.rows[0];
   if (!row) throw new HttpError(404, 'Profile not found');
 
+  const isOwn = viewerId !== null && viewerId === row.id;
+  const friendship = await getRelationStatus(viewerId, row.id);
+
   return {
     username: row.username,
     firstName: row.first_name,
@@ -91,10 +97,13 @@ export async function getPublicProfile(username, viewerId = null) {
     stats: {
       reviews: row.review_count,
       averageRating: row.average_rating === null ? null : Number(row.average_rating),
+      friends: await countFriends(row.id),
     },
-    isOwn: viewerId !== null && viewerId === row.id,
+    isOwn,
+    friendship,
   };
 }
+
 
 export async function listUserReviews(username, { page = 1 }) {
   const user = await pool.query('SELECT id FROM users WHERE username = $1', [username]);

@@ -7,6 +7,8 @@ import { useProfile } from '../hooks/useProfile.js';
 import ProfileReviews from '../components/ProfileReviews.jsx';
 import { useState } from 'react';
 import ProfileDrawer from '../components/ProfileDrawer.jsx';
+import ProfileBackdrop from '../components/ProfileBackdrop.jsx';
+import ProfileFriends from '../components/ProfileFriends.jsx';
 import '../components/MovieCard.css';
 import './ProfilePage.css';
 import './TitleDetailsPage.css';
@@ -35,7 +37,7 @@ function ProfileSkeleton() {
 
 function ProfilePage() {
   const { username } = useParams();
-  const { profile, status, reload } = useProfile(username);
+  const { profile, status, reload, update, refreshSilently } = useProfile(username);
   const [editSection, setEditSection] = useState(null);
 
   let pageTitle = 'Profile';
@@ -82,10 +84,15 @@ function ProfilePage() {
 
   return (
     <>
-      <div className="container profile">
-        <ProfileHeader profile={profile} onEdit={openEditor} />
-        <ProfileOverview profile={profile} onEdit={openEditor} />
-        <ProfileReviews key={profile.username} profile={profile} />
+      <div className="profile-page">
+        <ProfileBackdrop favoriteTitle={profile.favoriteTitle} />
+
+        <div className="container profile">
+          <ProfileHeader profile={profile} onEdit={openEditor} onFriendChange={update} onRefresh={refreshSilently}/>
+          <ProfileOverview profile={profile} onEdit={openEditor} />
+          <ProfileFriends key={`${profile.username}:${profile.stats.friends}`} profile={profile} />
+          <ProfileReviews key={profile.username} profile={profile} />
+        </div>
       </div>
 
       {editSection && profile.isOwn && (

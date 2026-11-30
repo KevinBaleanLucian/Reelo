@@ -13,6 +13,8 @@ import { useWatchlistLink } from '../hooks/useWatchlistLink.js';
 import { TABLET_QUERY } from '../utils/breakpoints.js';
 import { NAV_LINKS } from '../utils/navLinks.js';
 import { useWatchlistSummary } from '../hooks/useWatchlist.js';
+import { useFriendRequests } from '../hooks/useFriendRequests.js';
+import FriendRequestsDrawer from './FriendRequestsDrawer.jsx';
 import './MovieCard.css';
 import './Navbar.css';
 
@@ -26,12 +28,25 @@ function Navbar() {
   const compact = useMediaQuery(TABLET_QUERY);
   const menuButtonRef = useRef(null);
   const [openedAt, setOpenedAt] = useState(null);
+  const {incomingCount}=useFriendRequests();
 
   if (openedAt !== null && (openedAt !== location.key || !compact)) {
     setOpenedAt(null);
   }
 
   const menuOpen = openedAt !== null;
+
+  const [requestsOpenedAt, setRequestsOpenedAt] = useState(null);
+
+  if (requestsOpenedAt !== null && (requestsOpenedAt !== location.key || status !== 'authenticated')) {
+    setRequestsOpenedAt(null);
+  }
+
+  function openRequests() {
+    setOpenedAt(null);
+    setRequestsOpenedAt(location.key);
+  }
+  const requestsOpen = requestsOpenedAt !== null;
 
   return (
     <header className="navbar">
@@ -59,7 +74,7 @@ function Navbar() {
 
           <span className="navbar__divider" aria-hidden="true" />
 
-          {status === 'authenticated' && <UserMenu />}
+          {status === 'authenticated' && <UserMenu onOpenRequests={openRequests}/>}
 
           {status === 'loading' && <span className="skeleton navbar__avatar-skeleton" aria-hidden="true" />}
 
@@ -79,7 +94,7 @@ function Navbar() {
           ref={menuButtonRef}
           type="button"
           className="navbar__icon-btn navbar__menu-button"
-          aria-label="Open menu"
+          aria-label={incomingCount > 0 ? `Open menu, ${incomingCount} friend requests` : 'Open menu'}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onClick={(event) => {
@@ -88,6 +103,7 @@ function Navbar() {
           }}
         >
           <MenuIcon size={22} />
+          {incomingCount > 0 && <span className="user-menu__dot" aria-hidden="true" />}
         </button>
       </div>
 
@@ -95,9 +111,12 @@ function Navbar() {
         <MobileMenu
           watchlistLink={watchlistLink}
           watchlistCount={watchlistCount}
+          onOpenRequests={openRequests}
           onClose={() => setOpenedAt(null)}
         />
       )}
+
+      {requestsOpen && <FriendRequestsDrawer onClose={() => setRequestsOpenedAt(null)} />}
     </header>
   );
 }

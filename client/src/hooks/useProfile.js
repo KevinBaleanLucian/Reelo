@@ -37,5 +37,24 @@ export function useProfile(username) {
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
-  return { profile: status === 'ready' ? result.profile : null, status, reload };
+  const update = useCallback(
+    (patch) => {
+      setResult((current) => {
+        if (current.key !== key || !current.profile) return current;
+        const changes = typeof patch === 'function' ? patch(current.profile) : patch;
+        return { ...current, profile: { ...current.profile, ...changes } };
+      });
+    },
+    [key]
+  );
+
+  const refreshSilently = useCallback(() => {
+    getProfile(username)
+      .then((profile) => {
+        setResult((current) => (current.key === key ? { ...current, profile } : current));
+      })
+      .catch(() => {});
+  }, [key, username]);
+
+  return { profile: status === 'ready' ? result.profile : null, status, reload,update,refreshSilently };
 }

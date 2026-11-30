@@ -2,16 +2,18 @@ import { useEffect,useId,useRef,useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../hooks/useAuth.js";
 import { initials } from "../utils/user.js";
+import { useFriendRequests } from "../hooks/useFriendRequests.js";
 import './UserMenu.css';
 
 
 
-function UserMenu(){
+function UserMenu({onOpenRequests}){
     const {user,logout}=useAuth();
     const panelId=useId();
     const rootRef=useRef(null);
     const buttonRef=useRef(null);
     const [open,setOpen]=useState(false);
+    const {incomingCount, refresh}=useFriendRequests();
 
     useEffect(() => {
         if(!open) return undefined;
@@ -49,11 +51,16 @@ function UserMenu(){
                 ref={buttonRef}
                 type="button"
                 className="user-menu__button"
-                aria-label="Account menu"
+                aria-label={
+                    incomingCount > 0 
+                        ? `Account menu, ${incomingCount} friend ${incomingCount===1 ? 'request' : 'requests'}`
+                        : 'Account menu'
+                }
                 aria-expanded={open}
                 aria-controls={open ? panelId : undefined}
                 onClick={(event) => {
                     event.currentTarget.focus();
+                    if(!open) refresh();
                     setOpen((current) => !current);
                 }}
             >
@@ -62,6 +69,7 @@ function UserMenu(){
                 ) : (
                     initials(user)
                 )}
+                {incomingCount > 0 && <span className="user-menu__dot" aria-hidden="true" />}
             </button>
 
             {open && (
@@ -79,6 +87,19 @@ function UserMenu(){
                     <Link to="/chat" className="user-menu__item" onClick={() => setOpen(false)}>
                         Messages
                     </Link>
+
+                    <button
+                        type="button"
+                        className="user-menu__item"
+                        onClick={() => {
+                            setOpen(false);
+                            buttonRef.current?.focus();
+                            onOpenRequests();
+                        }}
+                    >
+                        Friend requests
+                        {incomingCount > 0 && <span className="user-menu__count">{incomingCount}</span>}
+                    </button>                    
                     <button type="button" className="user-menu__item" onClick={handleLogout}>
                         Log out
                     </button>

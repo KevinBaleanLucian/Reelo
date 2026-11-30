@@ -1,0 +1,40 @@
+.friends-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-block: var(--space-7);
+}
+
+.friends-page__back {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.friends-page__back:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 4px var(--color-accent);
+  border-radius: 2px;
+}
+
+.friends-page__title {
+  margin-top: var(--space-2);
+  font-size: var(--text-3xl);
+}
+
+.friends-page__count {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+@media (hover: hover) {
+  .friends-page__back:hover {
+    color: var(--color-text);
+  }
+}

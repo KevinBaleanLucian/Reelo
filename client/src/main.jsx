@@ -7,6 +7,7 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthProvider.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { WatchlistProvider } from './context/WatchlistProvider.jsx';
+import { FriendRequestsProvider } from './context/FriendRequestsProvider.jsx';
 import { ToastProvider } from './context/ToastProvider.jsx';
 
 createRoot(document.getElementById('root')).render(
@@ -16,7 +17,9 @@ createRoot(document.getElementById('root')).render(
         <ToastProvider>
           <AuthProvider>
             <WatchlistProvider>
-              <App />
+              <FriendRequestsProvider>
+                <App />
+              </FriendRequestsProvider>
             </WatchlistProvider>
           </AuthProvider>
         </ToastProvider>
