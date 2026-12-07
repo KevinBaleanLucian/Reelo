@@ -1,6 +1,10 @@
 import app from './app.js';
 import pool from './db/pool.js';
+import http from 'node:http';
+import { initSocket } from './socket/index.js';
 
+const server=http.createServer(app);
+initSocket(server);
 const PORT=process.env.PORT || 5000;
 
 async function start(){
@@ -8,7 +12,7 @@ async function start(){
         await pool.query('SELECT 1');
         console.log('Database connected');
 
-        app.listen(PORT, () =>{
+        server.listen(PORT, () =>{
             console.log(`Server running on http://localhost:${PORT}`);
         });
     } catch (err){

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import pool from '../db/pool.js';
+import {io} from 'socket.io-client';
 
 const BASE_URL = `http://localhost:${process.env.PORT || 5001}/api`;
 
@@ -45,6 +46,38 @@ function lifetimeHours(token) {
 
 function titleOf(data) {
   return data?.title?.tmdbId ? data.title : data;
+}
+
+const SOCKET_URL = `http://localhost:${process.env.PORT || 5001}`;
+const sockets = [];
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function connectSocket(token) {
+  return new Promise((resolve) => {
+    const socket = io(SOCKET_URL, {
+      auth: { token },
+      transports: ['websocket'],
+      reconnection: false,
+      timeout: 3000,
+    });
+    const events = [];
+    sockets.push(socket);
+
+    socket.onAny((event, data) => events.push({ event, data }));
+    socket.on('connect', () => resolve({ socket, events }));
+    socket.on('connect_error', (error) => resolve({ socket: null, events, error: error.message }));
+  });
+}
+
+async function waitForEvent(events, name, match = () => true, timeout = 1500) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const found = events.find((item) => item.event === name && match(item.data));
+    if (found) return found.data;
+    await sleep(25);
+  }
+  return null;
 }
 
 const stamp = Date.now();
@@ -604,11 +637,180 @@ async function main() {
 
   r = await call('POST', `/friends/${third.username}/accept`, { token });
   check('Accepting a request that does not exist returns 404', r.status === 404);
+
+    console.log('Chat');
+
+  await call('PUT', `/friends/${third.username}`, { token });
+  r = await call('POST', '/auth/login', { body: { email: third.email, password: third.password } });
+  const thirdToken = r.data?.token;
+  await call('POST', `/friends/${user.username}/accept`, { token: thirdToken });
+
+  r = await call('GET', '/chat/conversations');
+  check('Chat without a token returns 401', r.status === 401);
+
+  const intruder = await connectSocket('not-a-real-token');
+  check('An invalid socket token is refused', intruder.socket === null && intruder.error === 'Unauthorized');
+
+  const userSocket = await connectSocket(token);
+  const thirdSocket = await connectSocket(thirdToken);
+  check('Both friends connect to the socket', Boolean(userSocket.socket && thirdSocket.socket));
+
+  r = await call('GET', '/chat/conversations', { token });
+  check(
+    'The conversation list starts empty and is not cached',
+    r.status === 200 &&
+      r.data.conversations.length === 0 &&
+      (r.headers.get('cache-control') ?? '').includes('no-store')
+  );
+
+  r = await call('GET', `/chat/with/${third.username}`, { token });
+  check('Before any message the conversation has no id', r.data?.id === null && r.data.canMessage === true);
+
+  r = await call('POST', `/chat/with/${other.username}/messages`, { token, body: { body: 'Hi' } });
+  check('You cannot message someone who is not a friend', r.status === 403);
+
+  r = await call('POST', `/chat/with/${user.username}/messages`, { token, body: { body: 'Hi' } });
+  check('Messaging yourself returns 400', r.status === 400);
+
+  r = await call('POST', '/chat/with/nobody.at.all/messages', { token, body: { body: 'Hi' } });
+  check('Messaging an unknown user returns 404', r.status === 404);
+
+  r = await call('POST', `/chat/with/${third.username}/messages`, { token, body: { body: '   ' } });
+  check('An empty message returns 400', r.status === 400 && Boolean(r.data?.errors?.body));
+
+  r = await call('POST', `/chat/with/${third.username}/messages`, {
+    token,
+    body: { body: 'a'.repeat(2001) },
+  });
+  check('A message over 2000 characters returns 400', r.status === 400 && Boolean(r.data?.errors?.body));
+
+  r = await call('POST', `/chat/with/${third.username}/messages`, {
+    token,
+    body: { body: '  Hello from smoke  ' },
+  });
+  const message = r.data?.message;
+  check(
+    'Sending a message returns 201 without private data',
+    r.status === 201 &&
+      message?.sender === user.username &&
+      message.body === 'Hello from smoke' &&
+      !('senderId' in message) &&
+      !('sender_id' in message)
+  );
+
+  const received = await waitForEvent(thirdSocket.events, 'chat:message', (data) => data.id === message?.id);
+  check('The friend gets the message in real time', received?.body === 'Hello from smoke');
+
+  const echoed = await waitForEvent(userSocket.events, 'chat:message', (data) => data.id === message?.id);
+  check('Your other tabs get the message too', Boolean(echoed));
+
+  r = await call('GET', '/chat/unread', { token: thirdToken });
+  check('The friend has one unread conversation', r.status === 200 && r.data.count === 1);
+
+  r = await call('GET', '/chat/conversations', { token: thirdToken });
+  const conversation = r.data?.conversations?.[0];
+  check(
+    'The friend sees the conversation with its last message',
+    r.data?.conversations?.length === 1 &&
+      conversation.with.username === user.username &&
+      conversation.lastMessage.body === 'Hello from smoke' &&
+      conversation.unread === 1 &&
+      conversation.canMessage === true &&
+      !('email' in conversation.with)
+  );
+
+  const conversationId = message?.conversationId;
+
+  r = await call('GET', `/chat/conversations/${conversationId}/messages`, { token: otherToken });
+  check('Someone outside the conversation gets 404', r.status === 404);
+
+  r = await call('GET', `/chat/conversations/${conversationId}/messages`, { token: thirdToken });
+  check(
+    'The friend can read the messages',
+    r.status === 200 && r.data.messages.length === 1 && r.data.hasMore === false
+  );
+
+  r = await call('GET', `/chat/conversations/${conversationId}/messages?before=abc`, { token: thirdToken });
+  check('An invalid before value returns 400', r.status === 400);
+
+  r = await call('POST', `/chat/conversations/${conversationId}/read`, {
+    token: thirdToken,
+    body: { messageId: message?.id },
+  });
+  check('Marking as read returns changed', r.status === 200 && r.data.changed === true);
+
+  const seen = await waitForEvent(userSocket.events, 'chat:seen');
+  check('The sender sees Seen in real time', seen?.lastReadId === message?.id);
+
+  r = await call('POST', `/chat/conversations/${conversationId}/read`, {
+    token: thirdToken,
+    body: { messageId: message?.id },
+  });
+  check('Marking the same message again changes nothing', r.status === 200 && r.data.changed === false);
+
+  r = await call('GET', '/chat/unread', { token: thirdToken });
+  check('Unread count goes back to 0', r.data?.count === 0);
+
+  userSocket.socket?.emit('chat:typing', { conversationId });
+  const typing = await waitForEvent(thirdSocket.events, 'chat:typing');
+  await sleep(200);
+  check(
+    'Typing reaches only the friend',
+    typing?.username === user.username && !userSocket.events.some((item) => item.event === 'chat:typing')
+  );
+
+  r = await call('DELETE', `/chat/messages/${message?.id}`, { token: thirdToken });
+  check('You cannot delete a friend’s message', r.status === 403);
+
+  r = await call('DELETE', `/chat/messages/${message?.id}`, { token });
+  check('Deleting your message returns 204', r.status === 204);
+
+  const deletedForFriend = await waitForEvent(thirdSocket.events, 'chat:deleted');
+  const deletedForYou = await waitForEvent(userSocket.events, 'chat:deleted');
+  check(
+    'Both sides see the deletion in real time',
+    deletedForFriend?.messageId === message?.id && deletedForYou?.messageId === message?.id
+  );
+
+  r = await call('DELETE', `/chat/messages/${message?.id}`, { token });
+  check('Deleting it again still returns 204', r.status === 204);
+
+  r = await call('GET', `/chat/conversations/${conversationId}/messages`, { token: thirdToken });
+  check(
+    'A deleted message has no text',
+    r.data?.messages?.[0]?.body === null && r.data.messages[0].deleted === true
+  );
+
+  r = await call('DELETE', '/chat/messages/99999999999', { token });
+  check('An out of range message id returns 400', r.status === 400);
+
+  await call('DELETE', `/friends/${third.username}`, { token });
+
+  r = await call('POST', `/chat/with/${third.username}/messages`, { token, body: { body: 'Still there?' } });
+  check('After unfriending you cannot send messages', r.status === 403);
+
+  r = await call('GET', '/chat/conversations', { token });
+  check(
+    'The history stays, but read-only',
+    r.data?.conversations?.length === 1 && r.data.conversations[0].canMessage === false
+  );
 }
 
 async function cleanup() {
-  const result = await pool.query('DELETE FROM users WHERE email LIKE $1', [`%${stamp}@example.com`]);
-  console.log(`\nCleanup: removed ${result.rowCount} test users`);
+  const pattern = `%${stamp}@example.com`;
+
+  const conversations = await pool.query(
+    `DELETE FROM conversations WHERE id IN (
+       SELECT cp.conversation_id
+       FROM conversation_participants cp
+       JOIN users u ON u.id = cp.user_id
+       WHERE u.email LIKE $1
+     )`,
+    [pattern]
+  );
+  const users = await pool.query('DELETE FROM users WHERE email LIKE $1', [pattern]);
+
+  console.log(`\nCleanup: removed ${users.rowCount} test users and ${conversations.rowCount} conversations`);
 }
 
 try {
@@ -618,6 +820,7 @@ try {
   console.log('\nThe test run stopped with an error. Is the server running?');
   console.log(error.message);
 } finally {
+  for (const socket of sockets) socket.disconnect();
   try {
     await cleanup();
   } catch (error) {

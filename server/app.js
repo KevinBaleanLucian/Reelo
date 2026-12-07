@@ -9,6 +9,7 @@ import watchlistRoutes from './routes/watchlistRoutes.js'
 import recommendationRoutes from './routes/recommendationRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import friendRoutes from './routes/friendRoutes.js'
+import chatRoutes from './routes/chatRoutes.js';
 import { reviewRouter, titleReviewRouter } from './routes/reviewRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
@@ -29,6 +30,7 @@ app.use('/api/watchlist',watchlistRoutes);
 app.use('/api/recommendations',recommendationRoutes);
 app.use('/api/users',userRoutes);
 app.use('/api/friends',friendRoutes);
+app.use('/api/chat',chatRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
