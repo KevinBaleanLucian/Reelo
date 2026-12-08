@@ -115,10 +115,8 @@ function FriendRequestsDrawer({ onClose }) {
         requestClose();
       }}
     >
-      <button
-        type="button"
+      <div
         className="auth-drawer__backdrop"
-        tabIndex={-1}
         aria-hidden="true"
         onClick={requestClose}
       />

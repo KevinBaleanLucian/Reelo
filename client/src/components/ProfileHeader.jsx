@@ -50,6 +50,7 @@ function ProfileHeader({ profile, onEdit, onFriendChange, onRefresh }) {
             Edit profile
           </Button>
         ) : (
+          
           <FriendButton profile={profile} onChange={onFriendChange} onRefresh={onRefresh} />
         )}
       </div>

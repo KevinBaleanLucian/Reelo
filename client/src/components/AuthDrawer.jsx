@@ -83,7 +83,7 @@ function DrawerShell() {
         requestClose();
       }}
     >
-      <button type="button" className="auth-drawer__backdrop" tabIndex={-1} aria-hidden="true" onClick={requestClose}/>
+      <div  className="auth-drawer__backdrop" aria-hidden="true" onClick={requestClose}/>
       <div ref={panelRef} tabIndex={-1} className="auth-drawer__panel">
         <header className="auth-drawer__header">
           <Logo size="sm" />

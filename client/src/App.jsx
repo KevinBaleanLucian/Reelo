@@ -2,7 +2,6 @@ import { Routes, Route, useLocation } from 'react-router';
 import AuthDrawer from './components/AuthDrawer.jsx';
 import MainLayout from './components/MainLayout.jsx';
 import BrowsePage from './pages/BrowsePage.jsx';
-import ChatPage from './pages/ChatPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
@@ -39,7 +38,6 @@ function App() {
 
           <Route element={<RequireAuth />}>
             <Route path="/watchlist" element={<WatchlistPage />} />
-            <Route path="/chat" element={<ChatPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

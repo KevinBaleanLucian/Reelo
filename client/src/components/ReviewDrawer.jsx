@@ -162,10 +162,8 @@ function ReviewDrawer({ title, review, onSave, onDelete, onClose }) {
         requestClose();
       }}
     >
-      <button
-        type="button"
+      <div
         className="auth-drawer__backdrop"
-        tabIndex={-1}
         aria-hidden="true"
         onClick={requestClose}
       />

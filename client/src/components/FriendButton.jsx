@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth.js';
 import { useAuthLinkState } from '../hooks/useAuthLinkState.js';
 import { useFriendRequests } from '../hooks/useFriendRequests.js';
 import { useToast } from '../hooks/useToast.js';
+import MessageButton from './MessageButton.jsx';
 import {acceptFriendRequest,declineFriendRequest,removeFriend,sendFriendRequest,} from '../services/friendApi.js';
 import './FriendButton.css';
 
@@ -130,16 +131,19 @@ function FriendButton({ profile, onChange, onRefresh }) {
 
   return (
     <div className="friend-actions">
-      <Button
-        variant="secondary"
-        className="friend-actions__friends"
-        aria-expanded={confirming}
-        aria-controls={confirmId}
-        onClick={() => setConfirming((current) => !current)}
-      >
-        <CheckIcon size={18} />
-        Friends
-      </Button>
+      <div className="friend-actions__buttons">
+        <Button
+          variant="secondary"
+          className="friend-actions__friends"
+          aria-expanded={confirming}
+          aria-controls={confirmId}
+          onClick={() => setConfirming((current) => !current)}
+        >
+          <CheckIcon size={18} />
+          Friends
+        </Button>
+        <MessageButton username={username} />
+      </div>
 
       {confirming && (
         <div id={confirmId} className="friend-confirm" role="group" aria-label="Remove friend">

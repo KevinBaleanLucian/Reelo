@@ -59,10 +59,8 @@ function MobileMenu({ watchlistLink, watchlistCount, onOpenRequests,onClose }) {
         requestClose();
       }}
     >
-      <button
-        type="button"
+      <div
         className="mobile-menu__backdrop"
-        tabIndex={-1}
         aria-hidden="true"
         onClick={requestClose}
       />
@@ -130,9 +128,7 @@ function MobileMenu({ watchlistLink, watchlistCount, onOpenRequests,onClose }) {
                 >
                   My profile
                 </Link>
-                <Link to="/chat" className="mobile-menu__item" onClick={requestClose}>
-                  Messages
-                </Link>
+
 
                 <button type="button" className="mobile-menu__item" onClick={onOpenRequests}>
                   Friend requests

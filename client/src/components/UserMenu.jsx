@@ -84,9 +84,6 @@ function UserMenu({onOpenRequests}){
                     <Link to={`/profile/${encodeURIComponent(user.username)}`} className="user-menu__item" onClick={() => setOpen(false)}>
                         My profile
                     </Link>
-                    <Link to="/chat" className="user-menu__item" onClick={() => setOpen(false)}>
-                        Messages
-                    </Link>
 
                     <button
                         type="button"
