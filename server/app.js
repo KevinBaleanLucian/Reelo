@@ -12,6 +12,7 @@ import friendRoutes from './routes/friendRoutes.js'
 import chatRoutes from './routes/chatRoutes.js';
 import { reviewRouter, titleReviewRouter } from './routes/reviewRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 
 dotenv.config();
 
@@ -31,6 +32,7 @@ app.use('/api/recommendations',recommendationRoutes);
 app.use('/api/users',userRoutes);
 app.use('/api/friends',friendRoutes);
 app.use('/api/chat',chatRoutes);
+app.use('/api/notifications',notificationRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

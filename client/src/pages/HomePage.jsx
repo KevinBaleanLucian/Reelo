@@ -26,7 +26,7 @@ function HomePage() {
   const {status: authStatus}=useAuth();
 
   const featured =
-    popular.items.find((movie) => movie.backdropPath && movie.overview) || popular.items[0];
+    (popular.items ?? []).find((movie) => movie.backdropPath && movie.overview) || popular.items[0];
 
   return (
     <>

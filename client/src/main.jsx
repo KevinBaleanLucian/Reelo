@@ -10,6 +10,7 @@ import { WatchlistProvider } from './context/WatchlistProvider.jsx';
 import { FriendRequestsProvider } from './context/FriendRequestsProvider.jsx';
 import { ToastProvider } from './context/ToastProvider.jsx';
 import ChatProvider from './context/ChatProvider.jsx';
+import NotificationProvider from './context/NotificationProvider.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -20,7 +21,9 @@ createRoot(document.getElementById('root')).render(
             <WatchlistProvider>
               <FriendRequestsProvider>
                 <ChatProvider>
-                  <App />
+                  <NotificationProvider>
+                    <App />
+                  </NotificationProvider>
                 </ChatProvider>
               </FriendRequestsProvider>
             </WatchlistProvider>

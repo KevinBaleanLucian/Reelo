@@ -122,6 +122,10 @@
     0 0 0 4px var(--color-accent);
 }
 
+.navbar__end {
+    display: none;
+}
+
 @media (max-width: 1024px) {
   .navbar .navbar__links,
   .navbar .navbar-search,
@@ -129,8 +133,15 @@
     display: none;
   }
 
-  .navbar .navbar__menu-button {
+  .navbar__end {
     display: flex;
+    align-items: center;
+    gap: var(--space-1);
     margin-left: auto;
   }
+
+  .navbar .navbar__menu-button {
+    display: flex;
+  }
 }
+

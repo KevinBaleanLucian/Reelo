@@ -794,6 +794,115 @@ async function main() {
     'The history stays, but read-only',
     r.data?.conversations?.length === 1 && r.data.conversations[0].canMessage === false
   );
+
+    console.log('Notifications');
+
+  r = await call('GET', '/notifications');
+  check('Notifications without a token return 401', r.status === 401);
+
+  r = await call('GET', '/notifications/unread', { token });
+  check(
+    'Unread count starts at 0 and is not cached',
+    r.status === 200 && r.data.count === 0 && (r.headers.get('cache-control') ?? '').includes('no-store')
+  );
+
+  userSocket.events.length = 0;
+  await call('PUT', `/friends/${user.username}`, { token: thirdToken });
+  const requestSignal = await waitForEvent(userSocket.events, 'notification:changed');
+  check('A friend request reaches you in real time', requestSignal !== null);
+
+  r = await call('GET', '/notifications', { token });
+  const requestNote = r.data?.notifications?.[0];
+  check(
+    'The request appears as an unread notification',
+    r.status === 200 &&
+      r.data.notifications.length === 1 &&
+      requestNote.type === 'friend_request' &&
+      requestNote.actor.username === third.username &&
+      requestNote.unread === true
+  );
+  check(
+    'Notifications do not expose private data',
+    requestNote !== undefined && !('email' in requestNote.actor) && !('id' in requestNote.actor)
+  );
+
+  await call('PUT', `/friends/${user.username}`, { token: thirdToken });
+  r = await call('GET', '/notifications/unread', { token });
+  check('Sending the request again does not duplicate it', r.data?.count === 1);
+
+  r = await call('POST', '/notifications/read', { token });
+  const afterRead = await call('GET', '/notifications/unread', { token });
+  check('Marking all as read clears the count', r.data?.updated === 1 && afterRead.data?.count === 0);
+
+  r = await call('GET', '/notifications', { token });
+  check(
+    'Read notifications stay in the list',
+    r.data?.notifications?.length === 1 && r.data.notifications[0].unread === false
+  );
+
+  thirdSocket.events.length = 0;
+  await call('POST', `/friends/${third.username}/accept`, { token });
+  r = await call('GET', '/notifications', { token });
+  check('Accepting removes the request notification', r.data?.notifications?.length === 0);
+
+  r = await call('GET', '/notifications', { token: thirdToken });
+  check(
+    'The sender is told the request was accepted',
+    r.data?.notifications?.some(
+      (note) => note.type === 'friend_accepted' && note.actor.username === user.username
+    )
+  );
+
+  const acceptedSignal = await waitForEvent(thirdSocket.events, 'notification:changed');
+  check('The sender is notified in real time', acceptedSignal !== null);
+
+  await call('PUT', '/titles/movie/550/reviews/mine', {
+    token,
+    body: { rating: 8, text: 'Smoke test review for notifications.' },
+  });
+  r = await call('GET', '/titles/movie/550/reviews');
+  const votedReviewId = r.data?.results?.find((review) => review.author.username === user.username)?.id;
+  check('The review to vote on is found', Number.isInteger(votedReviewId));
+  await call('PUT', `/reviews/${votedReviewId}/helpful`, { token: otherToken });
+  await call('PUT', `/reviews/${votedReviewId}/helpful`, { token: thirdToken });
+
+  r = await call('GET', '/notifications', { token });
+  const helpfulNotes = r.data?.notifications?.filter((note) => note.type === 'review_helpful') ?? [];
+  check(
+    'Votes on the same review are grouped',
+    helpfulNotes.length === 1 &&
+      helpfulNotes[0].actor.username === third.username &&
+      helpfulNotes[0].others === 1 &&
+      helpfulNotes[0].review?.title?.tmdbId === 550
+  );
+
+  r = await call('GET', '/notifications/unread', { token });
+  check('The grouped notification counts once', r.data?.count === 1);
+
+  await call('DELETE', `/reviews/${votedReviewId}/helpful`, { token: thirdToken });
+  r = await call('GET', '/notifications', { token });
+  const regrouped = r.data?.notifications?.find((note) => note.type === 'review_helpful');
+  check(
+    'Removing a vote updates the group',
+    regrouped?.actor.username === other.username && regrouped.others === 0
+  );
+
+  await call('DELETE', `/friends/${third.username}`, { token });
+  r = await call('GET', '/notifications', { token: thirdToken });
+  check(
+    'Unfriending removes the accepted notification',
+    !r.data?.notifications?.some((note) => note.type === 'friend_accepted')
+  );
+
+  await call('DELETE', '/titles/movie/550/reviews/mine', { token });
+  r = await call('GET', '/notifications', { token });
+  check(
+    'Deleting a review removes its notifications',
+    !r.data?.notifications?.some((note) => note.type === 'review_helpful')
+  );
+
+  r = await call('POST', '/notifications/read');
+  check('Marking as read without a token returns 401', r.status === 401);
 }
 
 async function cleanup() {

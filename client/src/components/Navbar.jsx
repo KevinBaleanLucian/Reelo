@@ -13,8 +13,8 @@ import { useWatchlistLink } from '../hooks/useWatchlistLink.js';
 import { TABLET_QUERY } from '../utils/breakpoints.js';
 import { NAV_LINKS } from '../utils/navLinks.js';
 import { useWatchlistSummary } from '../hooks/useWatchlist.js';
-import { useFriendRequests } from '../hooks/useFriendRequests.js';
 import FriendRequestsDrawer from './FriendRequestsDrawer.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import './MovieCard.css';
 import './Navbar.css';
 
@@ -28,7 +28,6 @@ function Navbar() {
   const compact = useMediaQuery(TABLET_QUERY);
   const menuButtonRef = useRef(null);
   const [openedAt, setOpenedAt] = useState(null);
-  const {incomingCount}=useFriendRequests();
 
   if (openedAt !== null && (openedAt !== location.key || !compact)) {
     setOpenedAt(null);
@@ -74,7 +73,8 @@ function Navbar() {
 
           <span className="navbar__divider" aria-hidden="true" />
 
-          {status === 'authenticated' && <UserMenu onOpenRequests={openRequests}/>}
+          {status === 'authenticated' && !compact && <NotificationBell onOpenRequests={openRequests} />}
+          {status === 'authenticated' && <UserMenu />}
 
           {status === 'loading' && <span className="skeleton navbar__avatar-skeleton" aria-hidden="true" />}
 
@@ -90,28 +90,30 @@ function Navbar() {
           )}
         </div>
 
-        <button
-          ref={menuButtonRef}
-          type="button"
-          className="navbar__icon-btn navbar__menu-button"
-          aria-label={incomingCount > 0 ? `Open menu, ${incomingCount} friend requests` : 'Open menu'}
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setOpenedAt(location.key);
-          }}
-        >
-          <MenuIcon size={22} />
-          {incomingCount > 0 && <span className="user-menu__dot" aria-hidden="true" />}
-        </button>
+        <div className="navbar__end">
+          {status === 'authenticated' && compact && <NotificationBell onOpenRequests={openRequests} />}
+
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="navbar__icon-btn navbar__menu-button"
+            aria-label="Open menu"
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setOpenedAt(location.key);
+            }}
+          >
+            <MenuIcon size={22} />
+          </button>
+        </div>
       </div>
 
       {menuOpen && (
         <MobileMenu
           watchlistLink={watchlistLink}
           watchlistCount={watchlistCount}
-          onOpenRequests={openRequests}
           onClose={() => setOpenedAt(null)}
         />
       )}

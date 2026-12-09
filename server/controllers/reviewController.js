@@ -1,4 +1,6 @@
 import { deleteMyReview,getMyReview,listReviews,saveMyReview,setHelpful } from "../services/reviewService.js";
+import { afterHelpfulChange } from "../services/notificationService.js";
+import { emitToUsers } from "../socket/index.js";
 
 export async function list(req,res) {
     const {type,id}=req.valid.params;
@@ -34,9 +36,17 @@ export async function remove(req, res) {
 }
 
 export async function voteHelpful(req, res) {
-  res.json(await setHelpful(req.user.id, req.valid.params.reviewId, true));
+  const { reviewId } = req.valid.params;
+  const result = await setHelpful(req.user.id, reviewId, true);
+  const affected = await afterHelpfulChange(true, req.user.id, reviewId);
+  emitToUsers(affected, 'notification:changed', {});
+  res.json(result);
 }
 
 export async function unvoteHelpful(req, res) {
-  res.json(await setHelpful(req.user.id, req.valid.params.reviewId, false));
+  const { reviewId } = req.valid.params;
+  const result = await setHelpful(req.user.id, reviewId, false);
+  const affected = await afterHelpfulChange(false, req.user.id, reviewId);
+  emitToUsers(affected, 'notification:changed', {});
+  res.json(result);
 }
