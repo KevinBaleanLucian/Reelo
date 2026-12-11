@@ -1,4 +1,4 @@
-import { getPublicProfile, listUserReviews, updateProfile } from '../services/userService.js';
+import { getPublicProfile, listUserReviews, updateProfile,searchUsers } from '../services/userService.js';
 import { listFriends } from '../services/friendService.js';
 
 export async function profile(req, res) {
@@ -15,5 +15,10 @@ export async function updateMe(req, res) {
 
 export async function friends(req, res) {
   res.json(await listFriends(req.valid.params.username, req.valid.query));
+}
+
+export async function search(req,res) {
+  const {q, page}=req.valid.query;
+  res.json(await searchUsers(req.user.id,q,page));
 }
 

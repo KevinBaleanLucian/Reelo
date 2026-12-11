@@ -233,3 +233,55 @@ export async function updateProfile(userId, values) {
 
   return getAccount(userId);
 }
+
+const SEARCH_PAGE_SIZE = 20;
+const FULL_NAME_SQL = "lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, ''))";
+
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function relationFor(row, viewerId) {
+  if (row.friend_status === 'accepted') return 'friends';
+  if (row.friend_status === 'pending') return row.requester_id === viewerId ? 'outgoing' : 'incoming';
+  return 'none';
+}
+
+export async function searchUsers(viewerId, query, page = 1) {
+  const term = query.trim().toLowerCase();
+  const escaped = escapeLike(term);
+
+  const result = await pool.query(
+    `SELECT u.username, u.first_name, u.last_name, u.avatar_url,
+            f.status AS friend_status, f.requester_id,
+            COUNT(*) OVER ()::int AS total
+     FROM users u
+     LEFT JOIN friendships f
+       ON (f.requester_id = $1 AND f.receiver_id = u.id)
+       OR (f.requester_id = u.id AND f.receiver_id = $1)
+     WHERE u.id <> $1
+       AND (lower(u.username) LIKE $2 OR ${FULL_NAME_SQL} LIKE $2)
+     ORDER BY
+       (lower(u.username) = $3) DESC,
+       (lower(u.username) LIKE $4) DESC,
+       (${FULL_NAME_SQL} LIKE $4) DESC,
+       lower(u.username)
+     LIMIT $5 OFFSET $6`,
+    [viewerId, `%${escaped}%`, term, `${escaped}%`, SEARCH_PAGE_SIZE, (page - 1) * SEARCH_PAGE_SIZE]
+  );
+
+  const totalResults = result.rows[0]?.total ?? 0;
+
+  return {
+    results: result.rows.map((row) => ({
+      username: row.username,
+      firstName: row.first_name,
+      lastName: row.last_name,
+      avatarUrl: row.avatar_url,
+      friendship: relationFor(row, viewerId),
+    })),
+    page,
+    totalPages: Math.ceil(totalResults / SEARCH_PAGE_SIZE),
+    totalResults,
+  };
+}

@@ -11,8 +11,7 @@ import { personInitials, personName } from '../utils/people.js';
 import './NotificationPanel.css';
 
 const profilePath = (username) => `/profile/${encodeURIComponent(username)}`;
-const titlePath = (title) => `/${title.mediaType}/${title.tmdbId}`;
-
+const titlePath = (title) => `/title/${title.mediaType}/${title.tmdbId}`;
 function NotificationText({ note, onNavigate }) {
   const name = (
     <Link to={profilePath(note.actor.username)} className="notification__link" onClick={onNavigate}>

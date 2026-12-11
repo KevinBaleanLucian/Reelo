@@ -1,9 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowUpRightIcon, SearchIcon, XIcon } from './Icons.jsx';
-import { useSearchSuggestions } from '../hooks/useSearchSuggestions.js';
-import { formatYear } from '../utils/format.js';
-import { posterUrl } from '../utils/images.js';
+import { SearchIcon, XIcon } from './Icons.jsx';
+import SearchOptionList from './SearchOptionList.jsx';
+import { useSearchOptions } from '../hooks/useSearchOptions.js';
 import './NavbarSearch.css';
 
 function MobileSearch() {
@@ -17,36 +16,24 @@ function MobileSearch() {
   const [active, setActive] = useState(-1);
 
   const term = query.trim();
-  const { items, status } = useSearchSuggestions(term);
-
-  const options =
-    status === 'ready' && items.length > 0
-      ? [...items.map((item) => ({ type: 'title', item })), { type: 'all' }]
-      : status === 'error'
-        ? [{ type: 'all' }]
-        : [];
-
-  let message = '';
-  if (term.length === 1) message = 'Keep typing to see suggestions.';
-  else if (status === 'loading') message = 'Searching…';
-  else if (status === 'error') message = 'We couldn’t load suggestions.';
-  else if (status === 'ready' && items.length === 0) message = `No results for “${term}”.`;
-
-  const announcement = message || (options.length > 0 ? `${items.length} suggestions available.` : '');
-
-  function goToTitle(item) {
-    navigate(`/title/${item.mediaType}/${item.tmdbId}`);
-  }
+  const { options, message, announcement, signedIn } = useSearchOptions(term);
+  const label = signedIn ? 'Search movies, series and people' : 'Search movies and series';
 
   function goToSearch() {
-    if (!term) return;
-    navigate(`/search?q=${encodeURIComponent(term)}`);
+    if (term) navigate(`/search?q=${encodeURIComponent(term)}`);
+  }
+
+  function choose(option) {
+    if (option.type === 'title') navigate(`/title/${option.item.mediaType}/${option.item.tmdbId}`);
+    else if (option.type === 'person') navigate(`/profile/${encodeURIComponent(option.person.username)}`);
+    else if (option.type === 'people') navigate(`/search?q=${encodeURIComponent(term)}&tab=people`);
+    else goToSearch();
   }
 
   function handleSubmit(event) {
     event.preventDefault();
     const chosen = active >= 0 ? options[active] : undefined;
-    if (chosen?.type === 'title') goToTitle(chosen.item);
+    if (chosen) choose(chosen);
     else goToSearch();
   }
 
@@ -78,8 +65,8 @@ function MobileSearch() {
           type="text"
           role="combobox"
           className="navbar-search__input"
-          placeholder="Search movies and series"
-          aria-label="Search movies and series"
+          placeholder={label}
+          aria-label={label}
           aria-autocomplete="list"
           aria-expanded={options.length > 0}
           aria-controls={options.length > 0 ? listId : undefined}
@@ -96,12 +83,7 @@ function MobileSearch() {
         />
 
         {query && (
-          <button
-            type="button"
-            className="navbar-search__clear"
-            aria-label="Clear search"
-            onClick={handleClear}
-          >
+          <button type="button" className="navbar-search__clear" aria-label="Clear search" onClick={handleClear}>
             <XIcon size={16} />
           </button>
         )}
@@ -112,62 +94,14 @@ function MobileSearch() {
           {message && <p className="navbar-search__message">{message}</p>}
 
           {options.length > 0 && (
-            <ul
-              id={listId}
-              role="listbox"
-              aria-label="Suggestions"
-              className="navbar-search__list"
-              onMouseDown={(event) => event.preventDefault()}
-            >
-              {options.map((option, index) => {
-                const isActive = index === active;
-
-                if (option.type === 'all') {
-                  return (
-                    <li
-                      key="all"
-                      id={optionId(index)}
-                      role="option"
-                      aria-selected={isActive}
-                      className={`navbar-search__option navbar-search__option--all ${
-                        isActive ? 'navbar-search__option--active' : ''
-                      }`.trim()}
-                      onClick={goToSearch}
-                    >
-                      <span className="navbar-search__name">See all results for “{term}”</span>
-                      <ArrowUpRightIcon size={16} />
-                    </li>
-                  );
-                }
-
-                const { item } = option;
-                const poster = posterUrl(item.posterPath, 'w92');
-                const meta = [formatYear(item.releaseDate), item.mediaType === 'tv' ? 'Series' : 'Movie']
-                  .filter(Boolean)
-                  .join(' · ');
-
-                return (
-                  <li
-                    key={`${item.mediaType}-${item.tmdbId}`}
-                    id={optionId(index)}
-                    role="option"
-                    aria-selected={isActive}
-                    className={`navbar-search__option ${isActive ? 'navbar-search__option--active' : ''}`.trim()}
-                    onClick={() => goToTitle(item)}
-                  >
-                    {poster ? (
-                      <img src={poster} alt="" className="navbar-search__thumb" />
-                    ) : (
-                      <span className="navbar-search__thumb" />
-                    )}
-                    <span className="navbar-search__text">
-                      <span className="navbar-search__name">{item.title}</span>
-                      <span className="navbar-search__meta">{meta}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <SearchOptionList
+              listId={listId}
+              optionId={optionId}
+              options={options}
+              active={active}
+              term={term}
+              onChoose={choose}
+            />
           )}
         </div>
       )}

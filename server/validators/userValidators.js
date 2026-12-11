@@ -53,3 +53,8 @@ export const updateProfileSchema = z
     message: 'Nothing to update',
     path: ['profile'],
   });
+
+export const userSearchQuery = z.object({
+  q: z.string().trim().min(2, 'Type at least 2 characters').max(50, 'Search must be at most 50 characters'),
+  page: z.coerce.number().int().min(1).max(50).default(1),
+});

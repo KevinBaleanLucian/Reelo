@@ -38,3 +38,30 @@
     color: var(--color-text);
   }
 }
+
+.friends-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.friends-page__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.friends-page__empty p {
+  margin: 0;
+}
+
+.friends-page__hint {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}

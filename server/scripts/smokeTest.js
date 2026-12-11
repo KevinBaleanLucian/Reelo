@@ -903,6 +903,52 @@ async function main() {
 
   r = await call('POST', '/notifications/read');
   check('Marking as read without a token returns 401', r.status === 401);
+
+    console.log('User search');
+
+  r = await call('GET', `/users/search?q=${other.username}`);
+  check('Searching people without a token returns 401', r.status === 401);
+
+  r = await call('GET', '/users/search?q=a', { token });
+  check('A one-letter search returns 400', r.status === 400 && Boolean(r.data?.errors?.q));
+
+  r = await call('GET', `/users/search?q=${other.username.toUpperCase()}`, { token });
+  check(
+    'Search finds a user by username, ignoring case',
+    r.status === 200 && r.data.results[0]?.username === other.username
+  );
+  check(
+    'Search results have no private data',
+    r.data?.results?.every((person) => !('email' in person) && !('id' in person) && !('dateOfBirth' in person))
+  );
+
+  r = await call('GET', `/users/search?q=${user.username}`, { token });
+  check(
+    'You are left out of your own results',
+    r.status === 200 && !r.data.results.some((person) => person.username === user.username)
+  );
+
+  r = await call('GET', '/users/search?q=smoke%20test', { token });
+  check(
+    'Search finds people by full name',
+    r.status === 200 && r.data.results.some((person) => person.username === third.username)
+  );
+
+  await call('PUT', `/friends/${third.username}`, { token });
+  r = await call('GET', `/users/search?q=${third.username}`, { token });
+  const sentTo = r.data?.results?.find((person) => person.username === third.username);
+  r = await call('GET', `/users/search?q=${user.username}`, { token: thirdToken });
+  const receivedFrom = r.data?.results?.find((person) => person.username === user.username);
+  check(
+    'Results show your friendship with each person',
+    sentTo?.friendship === 'outgoing' && receivedFrom?.friendship === 'incoming'
+  );
+
+  r = await call('GET', '/users/search?q=%25%25', { token });
+  check(
+    'Wildcards are searched as plain text',
+    r.status === 200 && r.data.results.length === 0 && (r.headers.get('cache-control') ?? '').includes('no-store')
+  );
 }
 
 async function cleanup() {
