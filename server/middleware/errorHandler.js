@@ -10,12 +10,13 @@ export function errorHandler(err,req,res,next){
     if(res.headersSent){
         return next(err);
     }
-    if(err.type==='entity.parse.failed'){
-        return res.status(400).json({message: 'Invalid JSON in request body'});
-    }
 
     if(err.type === 'entity.too.large'){
         return res.status(413).json({message: 'Request body is too large'});
+    }
+
+    if (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && 'body' in err)) {
+        return res.status(400).json({ message: 'Invalid JSON in request body' });
     }
 
     if (err instanceof HttpError){
@@ -38,7 +39,7 @@ export function errorHandler(err,req,res,next){
     if(err.code==='23503'){
         return res.status(400).json({message: 'A referenced resource does not exist'});
     }
-    console.error(err);
+    console.error('Unexpected error:',err);
     return res.status(500).json({message: 'Something went wrong'});
 }
 

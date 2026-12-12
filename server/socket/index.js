@@ -1,5 +1,5 @@
 import { Server } from 'socket.io';
-import jwt from 'jsonwebtoken';
+import { verifyToken } from '../utils/jwt.js';
 import pool from '../db/pool.js';
 import { getParticipantIds } from '../services/chatService.js';
 
@@ -16,6 +16,7 @@ export function emitToUsers(userIds, event, data) {
 export function initSocket(httpServer) {
   io = new Server(httpServer, {
     cors: { origin: process.env.CLIENT_URL },
+    maxHttpBufferSize: 10_000,
   });
 
   io.use(async (socket, next) => {
@@ -23,7 +24,7 @@ export function initSocket(httpServer) {
       const token = socket.handshake.auth?.token;
       if (typeof token !== 'string' || token === '') throw new Error('Missing token');
 
-      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      const payload = verifyToken(token);
       const result = await pool.query('SELECT id, username FROM users WHERE id = $1', [
         Number(payload.userId),
       ]);
@@ -40,7 +41,13 @@ export function initSocket(httpServer) {
     const { id, username } = socket.data.user;
     socket.join(room(id));
 
+    let lastTypingAt=0;
+
     socket.on('chat:typing', async (data) => {
+      const now=Date.now();
+      if(now - lastTypingAt<1000) return;
+      lastTypingAt=now;
+
       const conversationId = Number(data?.conversationId);
       if (!Number.isInteger(conversationId) || conversationId <= 0 || conversationId > MAX_ID) return;
 

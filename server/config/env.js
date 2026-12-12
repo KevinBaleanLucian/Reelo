@@ -1,0 +1,36 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(5001),
+  CLIENT_URL: z.string().url('CLIENT_URL must be a full URL, e.g. http://localhost:5173'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long'),
+  JWT_EXPIRES_IN: z.string().optional(),
+  WATCH_REGION: z.string().regex(/^[A-Z]{2}$/, 'WATCH_REGION must be a two-letter country code, e.g. GB').optional(),
+});
+
+const REQUIRED = [
+    'DB_HOST',
+    'DB_NAME',
+    'DB_PASSWORD',
+    'DB_USER',
+    'TMDB_API_KEY',
+];
+
+export function checkEnv() {
+  const result = schema.safeParse(process.env);
+  const problems = result.success
+    ? []
+    : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+
+  for (const name of REQUIRED) {
+    if (!process.env[name]) problems.push(`${name}: missing`);
+  }
+
+  if (problems.length > 0) {
+    console.error('\nThe server cannot start because of its environment settings:\n');
+    for (const problem of problems) console.error(`  • ${problem}`);
+    console.error('\nCheck server/.env and try again.\n');
+    process.exit(1);
+  }
+}

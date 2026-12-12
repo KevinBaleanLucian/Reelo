@@ -1,5 +1,7 @@
 import {z} from 'zod';
+import { isReservedUsername } from '../utils/username.js';
 import { isRegionCode } from '../utils/regions.js';
+
 
 export const registerSchema = z.object({
     firstName:z.string().trim().min(1,'First name is required').max(50,'First name is too long'),
@@ -8,7 +10,8 @@ export const registerSchema = z.object({
     username:z.string().trim().toLowerCase()
     .min(3,'Username must have at lest 3 characters')
     .max(30,'Username must have at most 30 characters')
-    .regex(/^[a-z0-9._]+$/,'Username can only contain letters, numbers, dots and underscores'),
+    .regex(/^[a-z0-9._]+$/,'Username can only contain letters, numbers, dots and underscores')
+    .refine((value) => !isReservedUsername(value), 'This username isn’t available'),
 
     email: z.string().trim().toLowerCase().max(255).pipe(z.email('Enter a valid email address')),
 

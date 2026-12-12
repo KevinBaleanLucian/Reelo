@@ -13,14 +13,17 @@ import chatRoutes from './routes/chatRoutes.js';
 import { reviewRouter, titleReviewRouter } from './routes/reviewRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import { apiLimiter } from './middleware/rateLimits.js';
+import helmet from 'helmet';
 
 dotenv.config();
 
 const app=express();
-
+app.use(helmet());
 app.use(cors({origin:process.env.CLIENT_URL}));
-app.use(express.json());
+app.use(express.json({limit: '10kb'}));
 
+app.use('/api',apiLimiter);
 app.use('/api/health',healthRoutes);
 app.use('/api/auth',authRoutes);
 app.use('/api/genres',genreRoutes);

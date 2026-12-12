@@ -3,6 +3,7 @@ import { accept, decline, remove, requests, send } from '../controllers/friendCo
 import { authRequired } from '../middleware/authRequired.js';
 import { validateRequest } from '../middleware/validate.js';
 import { usernameSchemas } from '../validators/userValidators.js';
+import { friendRequestLimiter } from '../middleware/rateLimits.js';
 
 const router = Router();
 
@@ -13,7 +14,7 @@ router.use((req, res, next) => {
 });
 
 router.get('/requests', requests);
-router.put('/:username', validateRequest(usernameSchemas), send);
+router.put('/:username',friendRequestLimiter, validateRequest(usernameSchemas), send);
 router.post('/:username/accept', validateRequest(usernameSchemas), accept);
 router.post('/:username/decline', validateRequest(usernameSchemas), decline);
 router.delete('/:username', validateRequest(usernameSchemas), remove);

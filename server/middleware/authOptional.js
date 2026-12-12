@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { verifyToken } from '../utils/jwt.js';
 import pool from '../db/pool.js';
 
 export async function authOptional(req,res,next){
@@ -9,15 +9,15 @@ export async function authOptional(req,res,next){
     }
 
     try {
-        const payload=jwt.verify(token,process.env.JWT_SECRET, {algorithms: ['HS256']});
+        const payload=verifyToken(token);
         const userId=Number(payload.userId);
 
         if(Number.isInteger(userId)){
             const result=await pool.query('SELECT id FROM users WHERE id = $1',[userId]);
             if(result.rows[0]) req.user={id: result.rows[0].id};
         }
-    } catch (error) {
-        console.log('authOptional error:', error.message);
+    } catch  {
+        req.user=null;
     }
     return next();
 }

@@ -132,6 +132,12 @@ function reducer(state, action) {
 
     case 'sendFailed': {
       const notFriends = action.status === 403;
+      const tooFast = action.status === 429;
+
+      let error = 'Not sent.';
+      if (notFriends) error = 'Not sent. You can only message friends.';
+      else if (tooFast) error = `Not sent. ${action.message ?? 'You’re sending messages too fast.'}`;
+
       return {
         ...state,
         conversation:
@@ -141,7 +147,7 @@ function reducer(state, action) {
             ? {
                 ...item,
                 status: 'failed',
-                error: notFriends ? 'Not sent. You can only message friends.' : 'Not sent.',
+                error,
                 canRetry: !notFriends && action.status !== 400,
               }
             : item
@@ -273,7 +279,7 @@ export function useChatThread(username, me) {
           if (aliveRef.current) dispatch({ type: 'sent', key, message });
         },
         (error) => {
-          if (aliveRef.current) dispatch({ type: 'sendFailed', key, status: error.response?.status });
+          if (aliveRef.current) dispatch({ type: 'sendFailed', key, status: error.response?.status,message: error.response?.data?.message, });
         }
       );
     },

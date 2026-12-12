@@ -1,8 +1,12 @@
+import 'dotenv/config';
+import { checkEnv } from './config/env.js';
+checkEnv();
 import app from './app.js';
 import pool from './db/pool.js';
 import http from 'node:http';
 import { initSocket } from './socket/index.js';
 import { deleteOldNotifications } from './services/notificationService.js';
+
 
 const server=http.createServer(app);
 initSocket(server);

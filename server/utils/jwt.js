@@ -1,21 +1,18 @@
 import jwt from 'jsonwebtoken';
 
-function getSecret(){
-    const secret=process.env.JWT_SECRET;
-    if(!secret){
-        throw new Error('JWT_SECRET is not set in .env');
-    }
-    return secret;
+const ALGORITHM = 'HS256';
+
+export function signToken(userId, expiresIn) {
+  return jwt.sign({ userId }, process.env.JWT_SECRET, { algorithm: ALGORITHM, expiresIn });
 }
 
-export function signToken(userId,expiresIn=process.env.JWT_EXPIRES_IN || '7d'){
-    return jwt.sign({userId},getSecret(), {
-        algorithm: 'HS256',
-        expiresIn,
-    });
-}
+export function verifyToken(token) {
+  const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: [ALGORITHM] });
+  const userId = Number(payload.userId);
 
-export function verifyToken(token){
-    return jwt.verify(token,getSecret(), {algorithms: ['HS256']});
+  if (!Number.isInteger(userId) || userId <= 0) {
+    throw new Error('Invalid token payload');
+  }
 
+  return { ...payload, userId };
 }

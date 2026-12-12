@@ -3,6 +3,7 @@ import {authRequired} from '../middleware/authRequired.js';
 import { validate, validateRequest } from '../middleware/validate.js';
 import * as chat from '../controllers/chatController.js';
 import { conversationParams, markReadSchema, messageParams, messagesQuery, sendMessageSchema, usernameParams, } from '../validators/chatValidators.js';
+import { messageLimiter } from '../middleware/rateLimits.js';
 
 const router = Router();
 
@@ -15,12 +16,7 @@ router.get('/conversations', chat.listConversations);
 router.get('/unread', chat.getUnreadCount);
 
 router.get('/with/:username', validateRequest({ params: usernameParams }), chat.getConversationWith);
-router.post(
-    '/with/:username/messages',
-    validateRequest({ params: usernameParams }),
-    validate(sendMessageSchema),
-    chat.sendMessage
-);
+router.post('/with/:username/messages',messageLimiter,validateRequest({ params: usernameParams }),validate(sendMessageSchema),chat.sendMessage);
 
 router.get(
     '/conversations/:id/messages',

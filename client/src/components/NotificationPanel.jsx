@@ -7,6 +7,7 @@ import { notificationKey, useNotificationList } from '../hooks/useNotificationLi
 import { useToast } from '../hooks/useToast.js';
 import { acceptFriendRequest, declineFriendRequest } from '../services/friendApi.js';
 import { formatRelativeDate } from '../utils/format.js';
+import { errorMessage } from '../utils/errors.js';
 import { personInitials, personName } from '../utils/people.js';
 import './NotificationPanel.css';
 
@@ -63,8 +64,8 @@ export default function NotificationPanel({ onClose, onOpenRequests }) {
       removeIncoming(username);
       refreshRequests();
       show(action === 'accept' ? `You and ${name} are now friends.` : 'Request declined.');
-    } catch {
-      show('We couldn’t update this friendship. Please try again.', { tone: 'error' });
+    } catch (error){
+      show(errorMessage(error, 'We couldn’t update this friendship. Please try again.'), {tone: 'error'});
     } finally {
       setBusy((current) => {
         const next = { ...current };

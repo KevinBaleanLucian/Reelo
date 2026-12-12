@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import pool from '../db/pool.js';
 import {io} from 'socket.io-client';
+import jwt from 'jsonwebtoken';
 
 const BASE_URL = `http://localhost:${process.env.PORT || 5001}/api`;
 
@@ -949,6 +950,110 @@ async function main() {
     'Wildcards are searched as plain text',
     r.status === 200 && r.data.results.length === 0 && (r.headers.get('cache-control') ?? '').includes('no-store')
   );
+
+
+    console.log('Rate limits');
+
+  const guarded = { ...user, username: `limit${stamp}`, email: `limit.${stamp}@example.com` };
+  await call('POST', '/auth/register', { body: guarded });
+
+  const wrongAttempts = [];
+  for (let i = 0; i < 5; i += 1) {
+    r = await call('POST', '/auth/login', { body: { email: guarded.email, password: 'wrong-password1!' } });
+    wrongAttempts.push(r.status);
+  }
+  check('Wrong passwords are rejected until the limit', wrongAttempts.every((status) => status === 401));
+
+  r = await call('POST', '/auth/login', { body: { email: guarded.email, password: 'wrong-password1!' } });
+  check(
+    'The sixth attempt returns 429 with a clear message',
+    r.status === 429 && /Too many attempts/.test(r.data?.message ?? '')
+  );
+  check('The response says when to retry', Boolean(r.headers.get('retry-after')));
+
+  r = await call('POST', '/auth/login', { body: { email: guarded.email, password: guarded.password } });
+  check('Even the right password waits until the block ends', r.status === 429);
+
+  r = await call('POST', '/auth/login', { body: { email: user.email, password: 'wrong-password1!' } });
+  check('Other accounts are not blocked', r.status === 401);
+
+  const resetUser = { ...user, username: `reset${stamp}`, email: `reset.${stamp}@example.com` };
+  await call('POST', '/auth/register', { body: resetUser });
+  for (let i = 0; i < 4; i += 1) {
+    await call('POST', '/auth/login', { body: { email: resetUser.email, password: 'wrong-password1!' } });
+  }
+  await call('POST', '/auth/login', { body: { email: resetUser.email, password: resetUser.password } });
+  const afterReset = [];
+  for (let i = 0; i < 4; i += 1) {
+    r = await call('POST', '/auth/login', { body: { email: resetUser.email, password: 'wrong-password1!' } });
+    afterReset.push(r.status);
+  }
+  check('A successful login resets the count', afterReset.every((status) => status === 401));
+
+  r = await call('PUT', `/friends/${other.username}`, { token: thirdToken });
+  check(
+    'Action routes report their limits',
+    Boolean(r.headers.get('ratelimit')) && Boolean(r.headers.get('ratelimit-policy'))
+  );
+
+    console.log('Hardening');
+
+  r = await call('GET', '/health');
+  check(
+    'Security headers are set and the server is not named',
+    r.headers.get('x-content-type-options') === 'nosniff' && !r.headers.get('x-powered-by')
+  );
+
+  r = await call('POST', '/auth/login', {
+    body: { email: `big.${stamp}@example.com`, password: 'a'.repeat(20000) },
+  });
+  check('A body over 10 kB returns 413', r.status === 413 && r.data?.message === 'Request body is too large');
+
+  const broken = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"email":',
+  });
+  const brokenData = await broken.json().catch(() => null);
+  check('Malformed JSON returns 400', broken.status === 400 && /Invalid JSON/.test(brokenData?.message ?? ''));
+
+    console.log('Accounts and tokens');
+
+  r = await call('POST', '/auth/register', {
+    body: { ...user, username: 'search', email: `reserved.${stamp}@example.com` },
+  });
+  check('Reserved usernames are refused', r.status === 400 && Boolean(r.data?.errors?.username));
+
+  r = await call('POST', '/auth/register', {
+    body: { ...user, username: 'Admin', email: `admin.${stamp}@example.com` },
+  });
+  check('Reserved usernames are refused in any case', r.status === 400 && Boolean(r.data?.errors?.username));
+
+  r = await call('POST', '/auth/register', {
+    body: { ...user, username: user.username.toUpperCase(), email: `upper.${stamp}@example.com` },
+  });
+  check('Usernames are unique regardless of case', r.status === 409 && Boolean(r.data?.errors?.username));
+
+  r = await call('POST', '/auth/register', {
+    body: { ...user, username: `mail${stamp}`, email: user.email.toUpperCase() },
+  });
+  check('Emails are unique regardless of case', r.status === 409 && Boolean(r.data?.errors?.email));
+
+  r = await call('POST', '/auth/login', { body: { email: user.email.toUpperCase(), password: user.password } });
+  const userId = r.data?.user?.id;
+  check('Login accepts the email in any case', r.status === 200 && typeof r.data.token === 'string');
+
+  const unsigned = [
+    Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url'),
+    Buffer.from(JSON.stringify({ userId })).toString('base64url'),
+    '',
+  ].join('.');
+  r = await call('GET', '/auth/me', { token: unsigned });
+  check('An unsigned token is refused', r.status === 401);
+
+  const otherAlgorithm = jwt.sign({ userId }, process.env.JWT_SECRET, { algorithm: 'HS512', expiresIn: '1h' });
+  r = await call('GET', '/auth/me', { token: otherAlgorithm });
+  check('A token signed with another algorithm is refused', r.status === 401);
 }
 
 async function cleanup() {

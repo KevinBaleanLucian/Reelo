@@ -2,10 +2,11 @@ import { Router } from "express";
 import { extras,popular, topRated,search,trending,discover,typeGenres,detail } from "../controllers/titleController.js";
 import { validateRequest } from "../middleware/validate.js";
 import { extrasSchemas,listSchemas, searchSchemas,trendingSchemas,discoverSchemas,typeSchemas,detailSchemas } from "../validators/titleValidators.js";
+import { titleSearchLimiter } from "../middleware/rateLimits.js";
 
 const router=Router();
 
-router.get('/search', validateRequest(searchSchemas),search);
+router.get('/search', titleSearchLimiter,validateRequest(searchSchemas),search);
 router.get('/trending',validateRequest(trendingSchemas),trending);
 router.get('/:type/popular',validateRequest(listSchemas),popular);
 router.get('/:type/top-rated', validateRequest(listSchemas), topRated);
