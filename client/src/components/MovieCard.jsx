@@ -1,6 +1,6 @@
 import {Link} from 'react-router';
 import { StarIcon } from './Icons.jsx';
-import { backdropUrl,posterUrl } from '../utils/images.js';
+import { backdropSrcSet,posterSrcSet,backdropUrl,posterUrl } from '../utils/images.js';
 import { formatGenres,formatRating,formatYear } from '../utils/format.js';
 import WatchlistButton from './WatchlistButton.jsx';
 import './MovieCard.css';
@@ -9,6 +9,10 @@ function MovieCard({item,genreMap,variant='poster'}){
     const wide=variant ==='wide';
     const to=`/title/${item.mediaType}/${item.tmdbId}`;
     const poster = wide ? backdropUrl(item.backdropPath, 'w780') : posterUrl(item.posterPath);
+    const srcSet = wide ? backdropSrcSet(item.backdropPath) : posterSrcSet(item.posterPath);
+    const sizes = wide
+      ? '(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 400px'
+      : '(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 240px';
     const rating=formatRating(item.tmdbRating);
     const year=formatYear(item.releaseDate);
     const genres=formatGenres(item.genreIds,genreMap);
@@ -17,9 +21,9 @@ function MovieCard({item,genreMap,variant='poster'}){
     return (
         <article className={`movie-card ${wide ? 'movie-card--wide' : ''}`.trim()}>
             <div className="movie-card__media">
-                <Link to={to} className="movie-card__poster-link" tabIndex={-1} aria-hidden="true">
+                <Link to={to} className="movie-card__poster-link" tabIndex={-1} aria-hidden="true" onMouseDown={(event) => event.preventDefault()}>
                     {poster ? (
-                        <img src={poster} alt="" className="movie-card__img" loading="lazy" />
+                        <img src={poster} srcSet={srcSet} sizes={sizes} alt="" className="movie-card__img" loading="lazy" />
                     ) : (
                         <div className="movie-card__placeholder">{item.title}</div>
                     )}

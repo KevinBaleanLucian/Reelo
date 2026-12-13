@@ -1,4 +1,4 @@
-import { backdropUrl } from '../utils/images.js';
+import { backdropSrcSet, backdropUrl } from '../utils/images.js';
 
 function ProfileBackdrop({ favoriteTitle }) {
   const image = backdropUrl(favoriteTitle?.backdropPath);
@@ -6,7 +6,7 @@ function ProfileBackdrop({ favoriteTitle }) {
 
   return (
     <div className="profile-backdrop" aria-hidden="true">
-      <img src={image} alt="" className="profile-backdrop__image" />
+      <img src={image} srcSet={backdropSrcSet(favoriteTitle?.backdropPath)} sizes="100vw" alt="" className="profile-backdrop__image" fetchPriority="high" decoding="async"/>
       <div className="profile-backdrop__shade" />
     </div>
   );

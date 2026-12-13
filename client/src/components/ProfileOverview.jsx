@@ -39,6 +39,8 @@ function ProfileOverview({ profile, onEdit }) {
                       src={posterUrl(favoriteTitle.posterPath, 'w185')}
                       alt=""
                       className="profile-favorite__poster"
+                      loading="lazy"
+                      decoding="async"
                     />
                   ) : (
                     <span className="profile-favorite__poster" aria-hidden="true" />

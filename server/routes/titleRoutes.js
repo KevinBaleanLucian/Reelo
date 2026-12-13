@@ -3,9 +3,11 @@ import { extras,popular, topRated,search,trending,discover,typeGenres,detail } f
 import { validateRequest } from "../middleware/validate.js";
 import { extrasSchemas,listSchemas, searchSchemas,trendingSchemas,discoverSchemas,typeSchemas,detailSchemas } from "../validators/titleValidators.js";
 import { titleSearchLimiter } from "../middleware/rateLimits.js";
+import { cachePublic } from "../middleware/cacheControl.js";
 
 const router=Router();
 
+router.use(cachePublic(300));
 router.get('/search', titleSearchLimiter,validateRequest(searchSchemas),search);
 router.get('/trending',validateRequest(trendingSchemas),trending);
 router.get('/:type/popular',validateRequest(listSchemas),popular);

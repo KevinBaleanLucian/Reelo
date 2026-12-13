@@ -52,8 +52,8 @@ export default function ChatProvider({ children }) {
   useEffect(() => {
     if (!userId) return undefined;
 
-    const socket = createSocket();
-    socketRef.current = socket;
+    let cancelled = false;
+    let socket = null;
     let connectedBefore = false;
 
     const requestId = ++requestRef.current;
@@ -64,17 +64,32 @@ export default function ChatProvider({ children }) {
       () => {}
     );
 
-    socket.on('connect', () => {
-      if (connectedBefore) {
-        dispatch('chat:resync', null);
-        refreshUnread();
+    createSocket().then(
+      (created) => {
+        if (cancelled) {
+          created.disconnect();
+          return;
+        }
+        socket = created;
+        socketRef.current = socket;
+
+        socket.on('connect', () => {
+          if (connectedBefore) {
+            dispatch('chat:resync', null);
+            refreshUnread();
+          }
+          connectedBefore = true;
+        });
+        socket.onAny((event, data) => dispatch(event, data));
+      },
+      () => {
+
       }
-      connectedBefore = true;
-    });
-    socket.onAny((event, data) => dispatch(event, data));
+    );
 
     return () => {
-      socket.disconnect();
+      cancelled = true;
+      socket?.disconnect();
       socketRef.current = null;
       requestRef.current += 1;
     };

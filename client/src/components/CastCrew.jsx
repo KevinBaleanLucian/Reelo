@@ -33,7 +33,7 @@ function CastCrew({crew,cast,limit=8}) {
                 return (
                     <li key={person.key} className="cast-crew__person">
                         {photo ? (
-                            <img src={photo} alt="" loading="lazy" className="cast-crew__photo" />
+                            <img src={photo} alt="" loading="lazy" className="cast-crew__photo" decoding="async" />
                         ) : (
                             <span className="cast-crew__photo cast-crew_photo--empty" aria-hidden="true">
                                 {initials(person.name)}

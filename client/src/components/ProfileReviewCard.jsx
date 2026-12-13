@@ -32,7 +32,7 @@ function ProfileReviewCard({ review, own }) {
     <article className="review-card profile-review">
       <Link to={link} className="profile-review__poster-link" tabIndex={-1} aria-hidden="true">
         {poster ? (
-          <img src={poster} alt="" loading="lazy" className="profile-review__poster" />
+          <img src={poster} alt="" loading="lazy" className="profile-review__poster" decoding="async" />
         ) : (
           <span className="profile-review__poster" />
         )}

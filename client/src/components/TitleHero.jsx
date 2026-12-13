@@ -1,7 +1,7 @@
 import Breadcrumb from "./Breadcrumb.jsx";
 import Button from "./Button.jsx";
 import { PlayIcon,StarIcon } from "./Icons.jsx";
-import { backdropUrl } from "../utils/images.js";
+import { backdropSrcSet,backdropUrl } from "../utils/images.js";
 import { formatGenreNames,formatRating,formatRuntime,formatSeasons,formatYear } from "../utils/format.js";
 import WatchlistButton from "./WatchlistButton.jsx";
 import { formatAverage,ratingsLabel } from "../utils/reviews.js";
@@ -23,7 +23,7 @@ function TitleHero({title,tagline,certification,onWatchTrailer,reeloStats,myRati
 
     return (
         <section className="title-hero" aria-labelledby="title-hero-heading">
-            {image && <img src={image} alt="" className="title-hero__image" />}
+            {image && <img src={image} srcSet={backdropSrcSet(title.backdropPath)} sizes="100vw" alt="" className="title-hero__image" fetchPriority="high" decoding="async" />}
             <div className="title-hero__shade"/>
 
             <div className="container title-hero__inner">

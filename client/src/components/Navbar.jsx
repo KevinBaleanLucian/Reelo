@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import Button from './Button.jsx';
+import { lazy,Suspense,useRef,useState } from 'react';
 import { BookmarkIcon, MenuIcon } from './Icons.jsx';
 import Logo from './Logo.jsx';
 import MobileMenu from './MobileMenu.jsx';
@@ -13,10 +13,11 @@ import { useWatchlistLink } from '../hooks/useWatchlistLink.js';
 import { TABLET_QUERY } from '../utils/breakpoints.js';
 import { NAV_LINKS } from '../utils/navLinks.js';
 import { useWatchlistSummary } from '../hooks/useWatchlist.js';
-import FriendRequestsDrawer from './FriendRequestsDrawer.jsx';
 import NotificationBell from './NotificationBell.jsx';
 import './MovieCard.css';
 import './Navbar.css';
+
+const FriendRequestsDrawer=lazy(() => import('./FriendRequestsDrawer.jsx'));
 
 function Navbar() {
   const summary=useWatchlistSummary();
@@ -118,7 +119,11 @@ function Navbar() {
         />
       )}
 
-      {requestsOpen && <FriendRequestsDrawer onClose={() => setRequestsOpenedAt(null)} />}
+      {requestsOpen && (
+        <Suspense fallback={null}>
+          <FriendRequestsDrawer onClose={() => setRequestsOpenedAt(null)} />
+        </Suspense>
+      )}
     </header>
   );
 }

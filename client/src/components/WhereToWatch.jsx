@@ -42,7 +42,7 @@ function WhereToWatch({watch}) {
                                         return (
                                             <li key={provider.id} className="where-to-watch__provider">
                                                 {logo ? (
-                                                    <img src={logo} alt="" loading="lazy" className="where-to-watch__logo" />
+                                                    <img src={logo} alt="" loading="lazy" className="where-to-watch__logo" decoding="async" />
                                                 ) : (
                                                     <span className="where-to-watch__logo" aria-hidden="true" />
                                                 )}

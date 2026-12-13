@@ -1,24 +1,27 @@
-import { Outlet } from "react-router";
-import Navbar from "./Navbar.jsx";
-import Footer from "./Footer.jsx";
-import ScrollToTop from "./ScrollToTop.jsx";
-import ChatBubble from "./ChatBubble.jsx";
-import ChatWidget from "./ChatWidget.jsx";
+import { Suspense } from 'react';
+import { Outlet } from 'react-router';
+import ChatBubble from './ChatBubble.jsx';
+import ChatWidget from './ChatWidget.jsx';
+import Footer from './Footer.jsx';
+import Navbar from './Navbar.jsx';
+import ScrollToTop from './ScrollToTop.jsx';
 import './MainLayout.css';
 
 function MainLayout() {
-    return (
-        <>
-          <ScrollToTop />
-          <Navbar/>
-          <main className="main">
-            <Outlet />
-            <ChatWidget />
-            <ChatBubble />
-          </main>
-          <Footer />
-        </>
-    );
+  return (
+    <>
+      <ScrollToTop />
+      <Navbar />
+      <main className="main">
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <Footer />
+      <ChatWidget />
+      <ChatBubble />
+    </>
+  );
 }
 
 export default MainLayout;

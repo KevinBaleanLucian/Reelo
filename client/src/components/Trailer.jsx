@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState } from "react";
 import { ArrowUpRightIcon,PlayIcon } from "./Icons.jsx";
-import { backdropUrl } from "../utils/images.js";
+import { backdropSrcSet,backdropUrl } from "../utils/images.js";
 import './Trailer.css';
 
 function Trailer({trailer,title,backdropPath}) {
@@ -32,7 +32,7 @@ function Trailer({trailer,title,backdropPath}) {
 
                  ) :(
                     <button type="button" className="trailer__play" onClick={() => setPlaying(true)}>
-                        {cover && <img src={cover} alt="" className="trailer__cover" />}
+                        {cover && <img src={cover} srcSet={backdropSrcSet(backdropPath)} sizes="(max-width: 1024px) 100vw, 800px" alt="" className="trailer__cover" loading="lazy" decoding="async" />}
 
                         <span className="trailer__button" aria-hidden="true">
                             <PlayIcon size={28} fill="currentColor" />

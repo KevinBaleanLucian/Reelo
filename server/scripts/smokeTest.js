@@ -1054,6 +1054,36 @@ async function main() {
   const otherAlgorithm = jwt.sign({ userId }, process.env.JWT_SECRET, { algorithm: 'HS512', expiresIn: '1h' });
   r = await call('GET', '/auth/me', { token: otherAlgorithm });
   check('A token signed with another algorithm is refused', r.status === 401);
+
+  console.log('Exposure');
+
+  r = await call('GET', '/this-route-does-not-exist');
+  check(
+    'Unknown API routes return a JSON 404',
+    r.status === 404 && typeof r.data?.message === 'string' && !('stack' in (r.data ?? {}))
+  );
+
+  const responses = await Promise.all([
+    call('POST', '/auth/login', { body: { email: user.email, password: user.password } }),
+    call('GET', '/auth/me', { token }),
+    call('GET', `/users/${user.username}`, { token }),
+    call('GET', `/users/search?q=${other.username}`, { token }),
+    call('GET', `/users/${user.username}/friends`),
+  ]);
+  const combined = JSON.stringify(responses.map((response) => response.data));
+  check('No response contains a password hash', !combined.includes('password') && !/\$2[aby]\$/.test(combined));
+
+  console.log('Performance');
+
+  r = await call('GET', '/titles/trending?type=all');
+  check('Large responses are compressed', ['br', 'gzip'].includes(r.headers.get('content-encoding')));
+  check(
+    'Public title data can be cached by the browser',
+    (r.headers.get('cache-control') ?? '').startsWith('public, max-age=300')
+  );
+
+  r = await call('GET', '/watchlist', { token });
+  check('Personal data is never cached', (r.headers.get('cache-control') ?? '').includes('no-store'));
 }
 
 async function cleanup() {

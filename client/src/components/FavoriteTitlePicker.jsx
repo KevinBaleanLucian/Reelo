@@ -15,7 +15,7 @@ function describe(item) {
 function Thumb({ path, className }) {
   const src = posterUrl(path, 'w92');
   return src ? (
-    <img src={src} alt="" className={className} />
+    <img src={src} alt="" className={className} loading="lazy" decoding="async" />
   ) : (
     <span className={className} aria-hidden="true" />
   );

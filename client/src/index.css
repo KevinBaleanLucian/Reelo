@@ -123,3 +123,8 @@ button {
 html.scroll-locked {
   overflow: hidden;
 }
+
+.page-fallback {
+  min-height: 100vh;
+  min-height: 100dvh;
+}

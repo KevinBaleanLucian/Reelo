@@ -1,6 +1,6 @@
 import Button from './Button.jsx';
 import { StarIcon } from './Icons.jsx';
-import { backdropUrl } from '../utils/images.js';
+import { backdropSrcSet,backdropUrl } from '../utils/images.js';
 import { formatGenres,formatRating,formatYear } from '../utils/format.js';
 import WatchlistButton from './WatchlistButton.jsx';
 import './Hero.css';
@@ -14,7 +14,7 @@ function Hero({item,genreMap}){
 
     return (
         <section className="hero" aria-labelledby="hero-title">
-            {image && <img src={image} alt="" className="hero__image" />}
+            {image && <img src={image} srcSet={backdropSrcSet(item.backdropPath)} sizes="100vw" alt="" className="hero__image" fetchPriority="high" decoding="async" />}
             <div className="hero__shade"/>
 
             <div className="container hero__content">

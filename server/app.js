@@ -14,12 +14,14 @@ import { reviewRouter, titleReviewRouter } from './routes/reviewRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import { apiLimiter } from './middleware/rateLimits.js';
+import compression from 'compression';
 import helmet from 'helmet';
 
 dotenv.config();
 
 const app=express();
 app.use(helmet());
+app.use(compression());
 app.use(cors({origin:process.env.CLIENT_URL}));
 app.use(express.json({limit: '10kb'}));
 

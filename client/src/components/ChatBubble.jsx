@@ -20,6 +20,8 @@ export default function ChatBubble() {
     <button
       id="chat-bubble"
       type="button"
+      onPointerEnter={() => import('./ChatWindow.jsx')}
+      onFocus={() => import('./ChatWindow.jsx')}
       className={`chat-bubble${isOpen ? ' chat-bubble--open' : ''}`}
       onClick={(event) => {
         event.currentTarget.focus();

@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { lazy,Suspense,useEffect,useRef } from 'react';
 import { useNotifications } from '../hooks/useNotifications.js';
 import { BellIcon } from './Icons.jsx';
-import NotificationPanel from './NotificationPanel.jsx';
 import './NotificationBell.css';
+
+const NotificationPanel=lazy(() => import('./NotificationPanel.jsx'));
 
 function focusBell() {
   requestAnimationFrame(() => document.getElementById('notification-bell')?.focus());
@@ -42,6 +43,8 @@ export default function NotificationBell({ onOpenRequests }) {
         id="notification-bell"
         type="button"
         className={`notification-bell__button${isOpen ? ' notification-bell__button--open' : ''}`}
+        onPointerEnter={() => import('./NotificationPanel.jsx')}
+        onFocus={() => import('./NotificationPanel.jsx')}
         onClick={(event) => {
           event.currentTarget.focus();
           toggle();
@@ -61,16 +64,18 @@ export default function NotificationBell({ onOpenRequests }) {
       </button>
 
       {isOpen && (
-        <NotificationPanel
-          onClose={() => {
-            close();
-            focusBell();
-          }}
-          onOpenRequests={() => {
-            close();
-            onOpenRequests();
-          }}
-        />
+        <Suspense fallback={null}>
+          <NotificationPanel
+            onClose={() => {
+              close();
+              focusBell();
+            }}
+            onOpenRequests={() => {
+              close();
+              onOpenRequests();
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

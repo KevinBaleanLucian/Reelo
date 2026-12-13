@@ -1,4 +1,6 @@
 .main {
     flex: 1;
+    min-height: calc(100vh - var(--navbar-height));
+    min-height: calc(100dvh - var(--navbar-height));
 }
 

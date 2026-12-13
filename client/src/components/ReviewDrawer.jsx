@@ -182,7 +182,7 @@ function ReviewDrawer({ title, review, onSave, onDelete, onClose }) {
         <form className="auth-drawer__body review-form" onSubmit={handleSubmit} noValidate>
           <div className="review-form__title">
             {poster ? (
-              <img src={poster} alt="" className="review-form__poster" />
+              <img src={poster} alt="" className="review-form__poster" decoding="async"/>
             ) : (
               <span className="review-form__poster" aria-hidden="true" />
             )}
