@@ -26,8 +26,9 @@ app.use(compression());
 app.use(cors({origin:process.env.CLIENT_URL}));
 app.use(express.json({limit: '10kb'}));
 
-app.use('/api',apiLimiter);
+
 app.use('/api/health',healthRoutes);
+app.use('/api',apiLimiter);
 app.use('/api/auth',authRoutes);
 app.use('/api/genres',genreRoutes);
 app.use('/api/titles/:type/:id/reviews', titleReviewRouter);
@@ -40,6 +41,12 @@ app.use('/api/friends',friendRoutes);
 app.use('/api/chat',chatRoutes);
 app.use('/api/notifications',notificationRoutes);
 
+
+if (process.env.SHOW_IP === '1') {
+  app.get('/api/ip', (req, res) => {
+    res.json({ ip: req.ip, forwardedFor: req.get('x-forwarded-for') ?? null });
+  });
+}
 app.use(notFound);
 app.use(errorHandler);
 
