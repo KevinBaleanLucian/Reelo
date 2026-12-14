@@ -47,4 +47,10 @@ describe('checkEnv', () => {
     vi.stubEnv('WATCH_REGION', 'uk');
     expect(() => checkEnv()).toThrow('process.exit');
   });
+
+  it('accepts DATABASE_URL instead of the separate database variables', () => {
+    for (const name of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) vi.stubEnv(name, '');
+    vi.stubEnv('DATABASE_URL', 'postgresql://user:pass@db.example.com/reelo?sslmode=verify-full');
+    expect(() => checkEnv()).not.toThrow();
+  });
 });

@@ -20,6 +20,7 @@ import helmet from 'helmet';
 dotenv.config();
 
 const app=express();
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 0));
 app.use(helmet());
 app.use(compression());
 app.use(cors({origin:process.env.CLIENT_URL}));

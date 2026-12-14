@@ -3,11 +3,13 @@
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
     "sync:genres": "node scripts/syncGenres.js",
-    "test:smoke": "node scripts/smokeTest.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "node scripts/smokeTest.js",
