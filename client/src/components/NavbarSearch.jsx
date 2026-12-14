@@ -131,6 +131,7 @@ function NavbarSearch() {
           <input
             ref={inputRef}
             type="text"
+            name="q"
             role="combobox"
             className="navbar-search__input"
             placeholder={label}

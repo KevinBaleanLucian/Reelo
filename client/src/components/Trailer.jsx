@@ -26,7 +26,6 @@ function Trailer({trailer,title,backdropPath}) {
                         src={`https://www.youtube-nocookie.com/embed/${trailer.key}?autoplay=1&rel=0&playsinline=1`}
                         title={`${title} - ${trailer.name}`}
                         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        allowFullScreen
                         referrerPolicy="strict-origin-when-cross-origin"
                     />
 
