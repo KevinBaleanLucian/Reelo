@@ -7,6 +7,7 @@
     "node": "26.x"
   },
   "scripts": {
+    "db:backup": "node scripts/dbBackup.js",
     "dev": "nodemon server.js",
     "start": "node server.js",
     "sync:genres": "node scripts/syncGenres.js",
