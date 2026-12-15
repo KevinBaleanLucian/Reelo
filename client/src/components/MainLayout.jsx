@@ -5,6 +5,7 @@ import ChatWidget from './ChatWidget.jsx';
 import Footer from './Footer.jsx';
 import Navbar from './Navbar.jsx';
 import ScrollToTop from './ScrollToTop.jsx';
+import ServerWakingNotice from './ServerWakingNotice.jsx';
 import './MainLayout.css';
 
 function MainLayout() {
@@ -19,6 +20,7 @@ function MainLayout() {
       </main>
       <Footer />
       <ChatWidget />
+      <ServerWakingNotice />
       <ChatBubble />
     </>
   );
